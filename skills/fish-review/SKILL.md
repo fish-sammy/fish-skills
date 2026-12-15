@@ -33,6 +33,8 @@ Before writing findings, read [review decisions](references/decisions.md). It di
 14. Fail closed on external reads: a value read from a chain, an RPC or another service must be validated whole before use: length, padding, encoding and type, not only the field compared. A pinned code hash does not validate a return value. (A check once compared only the field it needed and accepted a return value that the standard decoder rejects.)
 15. Distinct transaction states: signed, broadcast, nonce consumed and effect confirmed are separate states with separate evidence. A higher account nonce proves the nonce was used, not that this transaction landed; a rebroadcast of identical bytes proves nothing about inclusion. Flag any path that merges two of them.
 16. Paired changes: when two PRs are only safe together, say so in the review and block or flag the window if they can merge separately. (A PR merged about four minutes before its paired fix, leaving main exposed.)
+17. Review PR text like code. Flag material claims the evidence does not support, including what a rollout prevents or where a required check runs. (PR descriptions overstated the guarantees of a rollout strategy and a merge trigger.)
+18. Check public text for private information. In a public repository, inspect the PR description, comments, commit messages, and fixtures for private names, paths, or history. (A fixture comment exposed details of a private build.)
 
 ## Verdict
 
