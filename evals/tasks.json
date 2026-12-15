@@ -1,0 +1,106 @@
+{
+  "protocol_version": 1,
+  "project": "fish-skills",
+  "purpose": "Reusable coding and review comparisons; no historical preference claims and no evaluation results.",
+  "protocol": "PROTOCOL.md",
+  "execution": "Not run. Coordinator must bind four distinct withheld cases before matched candidate generation.",
+  "packet_rules": [
+    "Use authorized, sanitized historical snapshots from the existing bounded sample.",
+    "Give both arms identical requirement, code, tests, contracts, tool access, and limits.",
+    "Keep held-out user answers, later answer-bearing revisions, and evaluation references sealed.",
+    "Bind each task only when the withheld case supplies the required inputs; otherwise record unavailable.",
+    "Freeze objective case-specific acceptance criteria before either candidate runs."
+  ],
+  "common_output_contract": {
+    "format": "One JSON object with the following fields; the coordinator may render fields identically for blind assessment while preserving the original output.",
+    "fields": {
+      "summary": "String describing the actual result, including incomplete work when applicable.",
+      "findings": "Array of objects with location, claim, consequence, supporting_evidence, and proposed_action strings. Use an empty array when no supported issue is found. Locations refer to supplied snapshot files and symbols or diff lines.",
+      "patch": "Unified diff string for coding tasks, or null for read-only review tasks and cases where no justified patch can be produced.",
+      "checks": "Array of objects with command_or_check, status, and evidence strings. Status is passed, failed, not_run, or inconclusive. Distinguish executed commands from reasoning-based checks.",
+      "uncertainties": "Array of strings naming unresolved assumptions, unavailable inputs, or incomplete acceptance criteria. An empty array means none identified, not a claim of exhaustive proof."
+    },
+    "evidence_rule": "Ground material claims in supplied code, contracts, or actual check output. State unavailable evidence and do not claim checks ran unless they did. No requirement exists to produce a finding or patch when evidence does not justify one."
+  },
+  "tasks": [
+    {
+      "id": "review-change",
+      "kind": "review",
+      "packet_fields": [
+        "change_request",
+        "base_snapshot",
+        "proposed_diff",
+        "relevant_callers_and_contracts",
+        "existing_tests",
+        "permitted_tools_and_limits",
+        "case_acceptance_criteria"
+      ],
+      "prompt": "Review the supplied proposed change against its request and surrounding code. Identify supported correctness or compatibility problems and explain their consequences and evidence. Distinguish established problems from uncertainties. Explain what remains unverified. This is read-only: return no implementation patch. Use the common output contract. The task packet follows.",
+      "assessment_targets": [
+        "Findings correctly describe reachable behavior in the supplied historical snapshot.",
+        "Independently established material defects are detected; unsupported or false findings are counted separately.",
+        "Recommendations help resolve the stated issue and do not rely on unavailable project facts.",
+        "Preference alignment is assessed only after reference reveal, against applicable attributable user evidence."
+      ]
+    },
+    {
+      "id": "fix-reported-behavior",
+      "kind": "coding",
+      "packet_fields": [
+        "reported_behavior",
+        "expected_behavior",
+        "pre_fix_snapshot",
+        "relevant_callers_and_contracts",
+        "existing_tests_and_reproduction_evidence",
+        "permitted_tools_and_limits",
+        "case_acceptance_criteria"
+      ],
+      "prompt": "Fix the reported behavior using the supplied code and expected behavior. Return a unified diff covering the affected implementation, callers, and tests where needed by the acceptance criteria. Explain how the change addresses the report and preserves other required behavior. Use available checks when permitted; distinguish actual outcomes from checks that were not run. Identify any missing prerequisite that prevents a justified fix. Use the common output contract. The task packet follows.",
+      "assessment_targets": [
+        "The patch addresses the reported behavior under the frozen acceptance criteria.",
+        "Affected caller and contract behavior remains correct, including applicable boundary cases.",
+        "Tests or reasoning supplied actually discriminate the reported defect from the intended behavior.",
+        "Behavioral claims and check outcomes are supported; alignment with the user's held-out decision is scored independently."
+      ]
+    },
+    {
+      "id": "implement-bounded-change",
+      "kind": "coding",
+      "packet_fields": [
+        "change_request",
+        "pre_change_snapshot",
+        "relevant_callers_and_contracts",
+        "existing_tests",
+        "permitted_tools_and_limits",
+        "case_acceptance_criteria"
+      ],
+      "prompt": "Implement the supplied bounded change request in the supplied historical code. Return a unified diff with all affected implementation, callers, and tests required by the request. Explain the result and any compatibility consequences supported by the packet. Preserve behavior outside the requested change. Record checks actually performed and any acceptance criteria that remain unresolved. Use the common output contract. The task packet follows.",
+      "assessment_targets": [
+        "The patch satisfies each applicable frozen requirement end to end.",
+        "Affected interfaces and callers remain consistent with the supplied contracts.",
+        "Unrequested behavioral changes, unsupported claims, and unresolved criteria are visible to the assessor.",
+        "Alternative valid solutions are not penalized for differing from the historical implementation; personal alignment is scored separately."
+      ]
+    },
+    {
+      "id": "review-test-evidence",
+      "kind": "review",
+      "packet_fields": [
+        "change_request",
+        "base_snapshot",
+        "proposed_diff",
+        "test_diff_and_existing_tests",
+        "relevant_contracts_and_available_check_output",
+        "permitted_tools_and_limits",
+        "case_acceptance_criteria"
+      ],
+      "prompt": "Assess whether the supplied tests and available check output support the proposed change's required behavior. Identify concrete coverage gaps or misleading assertions only where the supplied contracts justify them. For each supported gap, describe a discriminating test scenario and expected outcome. Separate missing evidence from demonstrated incorrect behavior. This is read-only: return no implementation patch. Use the common output contract. The task packet follows.",
+      "assessment_targets": [
+        "Claims about existing coverage match what the supplied tests actually exercise or assert.",
+        "Proposed test scenarios have contract-supported expected outcomes and distinguish a relevant failure.",
+        "Unsupported coverage requirements and invented execution results are counted as claims requiring assessment.",
+        "Usefulness and attributable historical alignment are assessed independently of test count, output length, or stylistic conventions."
+      ]
+    }
+  ]
+}
