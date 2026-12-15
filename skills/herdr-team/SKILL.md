@@ -61,6 +61,10 @@ My context is the most expensive in the team: every agent report re-sends my who
 - **How to restart: clear in place, never a new tab.** Refresh the state file, then start `nohup ~/.local/share/herdr-team/bin/coordinator-reset.sh "$HC_TERMINAL_ID" >/tmp/coordinator-reset.log 2>&1 &` and end the turn. The script waits for my turn to finish, skips if the user has a draft in my input box, types `/clear` into my own terminal, then sends me the resume pointer. Same tab, terminal address and omp pid, so workers need no new address and the user closes nothing. (A tab-based restart left the user closing the old tab and a tab named `coordinator-2`.) The tab stays named `coordinator`.
 - **Don't compact myself instead:** a compaction summary drops PR heads and owners; the state file is the record.
 
+## No borrowing across teams
+
+A busy owning agent, a full context or the user's unsent draft is not a reason to give the work to another team's idle agent, reviews included. Compact the owner and confirm its context bar dropped, or start `<team>-<role>-2` in that team's space. Compacting: type `/compact`, press Enter on the highlighted entry, then leave it alone; any further key cancels it.
+
 ## Project rules
 
 Rules specific to one employer or project live in their own unpublished rules skill (`skill://<project>-agent-team`), not here. Before dispatching work in a project, read its rules skill and put the relevant rules in the brief. Each rules skill's description lists the repos, spaces and sessions it covers, and the skill keeps the project specifics behind this skill's generic examples.
