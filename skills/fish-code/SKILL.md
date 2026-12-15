@@ -23,6 +23,10 @@ Preserve observable contracts while making ownership and state transitions expli
 6. Cover the failure path that justifies the change. Use controllable clocks for time-dependent tests when supported. Keep scenarios and assertions explicit. When behavior depends on persistence or transport semantics, exercise that boundary instead of mocking away the behavior under test; not every unit test needs an external service.
 7. For stateful or financial paths, test the relevant transition and boundary rather than a superficially equivalent sentinel. Verify ordering when mutation changes the data consumed by a later step.
 8. Reuse established boundary clients and conversion helpers when their contracts fit. Keep related state mutations together so an invariant is easy to locate and review.
+9. State the concurrency premise and check the effective deployment configuration. If the system requires a single writer, enforce that in deployment configuration rather than adding locks for unsupported multi-writer operation. (Several fix rounds chased races that the deployment already excluded.)
+10. Keep temporary features removable. Put each in its own module behind one entry point, test that output is unchanged without it, and spell out the removal steps in the PR. (A migration aid was meant to come out after one migration.)
+11. Fail closed on external reads. Validate the whole value from a chain, RPC endpoint, or service before use, including length, padding, encoding, and type where applicable. (A partial check accepted a value the standard decoder rejected.)
+12. Report only checks you ran. If you read configuration but did not inspect the running system, say “the configuration specifies X” or “not verified live,” not “X is deployed.” (A PR described a rollout setting as live after checking only configuration.)
 
 ## Structure and layout
 
@@ -76,6 +80,6 @@ Evidence strength belongs to each decision, not to the profile as a whole. Expli
 
 Use local conventions for naming, interfaces, and syntax. Keep optional aesthetic changes optional. Do not impose blanket recursion, panic, or abstraction rules. Explain a tradeoff when departing from an existing contract.
 
-Additional safeguards, not claimed personal history: validate untrusted inputs, reject unsupported states explicitly, and report only checks actually run. Historical implementation is evidence of a choice, not proof that it remains correct on a different runtime or protocol.
+Additional safeguards, not claimed personal history: reject unsupported states explicitly. Historical implementation is evidence of a choice, not proof that it remains correct on a different runtime or protocol.
 
 Finish with changed behavior, verification, and unresolved risk. Keep unrelated redesign outside the requested change.
