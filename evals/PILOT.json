@@ -1,0 +1,21 @@
+{
+  "casesCollected": 20,
+  "derivationCases": 16,
+  "heldoutCases": 4,
+  "usableEvaluationCases": 1,
+  "unavailableEvaluationCases": 3,
+  "pairedModelRuns": 2,
+  "model": "default alias; same alias both arms",
+  "evaluationWallSeconds": 47.223,
+  "perCallTokens": null,
+  "perCallCost": null,
+  "usageReason": "Completion interface returned output text without per-call usage. Parent host counters exclude subagent sessions and are not full project billing.",
+  "humanPreferenceAssessment": "pending",
+  "observedVerifiedFindingArm": "baseline",
+  "findingValidation": "A separate Go runtime smoke check confirmed the disputed formatting behavior. No historical repository test suite was executed.",
+  "limitations": [
+    "One partial-diff case does not establish general superiority or preference alignment",
+    "Three sealed holdouts lack suitable independent task packets; no extra cases collected",
+    "No historical answers used to revise the frozen skills after evaluation"
+  ]
+}
