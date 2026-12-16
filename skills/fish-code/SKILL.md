@@ -27,6 +27,7 @@ Preserve observable contracts while making ownership and state transitions expli
 10. Keep temporary features removable. Put each in its own module behind one entry point, test that output is unchanged without it, and spell out the removal steps in the PR. (A migration aid was meant to come out after one migration.)
 11. Fail closed on external reads. Validate the whole value from a chain, RPC endpoint, or service before use, including length, padding, encoding, and type where applicable. (A partial check accepted a value the standard decoder rejected.)
 12. Report only checks you ran. If you read configuration but did not inspect the running system, say “the configuration specifies X” or “not verified live,” not “X is deployed.” (A PR described a rollout setting as live after checking only configuration.)
+13. Give callers enough information to distinguish outcomes and decide what to do, even when most callers handle them the same way. Use distinct, documented, stable statuses, error codes, or reason enums where safe. Never expose stack traces, internal hostnames, upstream secrets, private identifiers, or raw upstream errors. (A timeout before any upstream call returns the existing timeout error; a timeout after upstream attempts returns the normal “no result” response with a reason.)
 
 ## Structure and layout
 

@@ -35,6 +35,7 @@ Before writing findings, read [review decisions](references/decisions.md). It di
 16. Paired changes: when two PRs are only safe together, say so in the review and block or flag the window if they can merge separately. (A PR merged about four minutes before its paired fix, leaving main exposed.)
 17. Review PR text like code. Flag material claims the evidence does not support, including what a rollout prevents or where a required check runs. (PR descriptions overstated the guarantees of a rollout strategy and a merge trigger.)
 18. Check public text for private information. In a public repository, inspect the PR description, comments, commit messages, and fixtures for private names, paths, or history. (A fixture comment exposed details of a private build.)
+19. Check that callers can distinguish outcomes and choose what to do, even when most handle them alike. Flag changes that collapse safely distinguishable outcomes into a generic result instead of returning a documented, stable status, error code, or reason enum. Flag leaks of internal details such as stack traces, internal hostnames, upstream secrets, private identifiers, or raw upstream errors. (A timeout before any upstream call should keep the existing timeout error; a timeout after upstream attempts should return “no result” with a reason.)
 
 ## Verdict
 
