@@ -101,6 +101,7 @@ When several sessions fit equally, ask the user. Never pick one silently. Use se
 ## Delegate
 
 1. Discover. Pick the exact session. Use `hc read <t> --lines 80` to see its recent context when needed. History reads of a `working` session return only the screen.
+1a. **Check for existing work before starting new work:** before dispatching a fix or a new PR, search open PRs in the target repo (`gh pr list --search "<file or symbol>"`, and the PRs touching the same files) and the linked tickets. If someone's PR already fixes it, don't open a duplicate; point at that PR instead. (A mypy fix PR was opened while an open PR already contained the same four-line fix.)
 2. Write the full prompt to a task file (see Task records). Include the request, repo, exact target (branch/SHA/PR URL), constraints, authorization, acceptance checks, and reporting instructions. **Handoff style** (from Anthropic's "Unhobbling agent harnesses"):
    - **The goal and why.** State the goal, the reason behind it, and the completion criteria. Leave the approach to the agent.
    - **Steps.** Prescribe steps only where their order or completeness matters (e.g. "plan first, wait for my go", "reverts must be byte-identical to base").
