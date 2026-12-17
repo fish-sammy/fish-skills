@@ -144,6 +144,17 @@ Keep sends short. Long text goes in files; `hc send` pastes and presses Enter.
 - Before closing a task, check its build and cleanup receipts: `sccache` stats or a concrete exception for Rust compilations, and each checkout path removed or retained with the reason and owner. An open PR alone does not require keeping a local worktree.
 - Notify the user promptly on verified completion, failure, required input, or a consequential state change. Stay quiet while work is healthy and unchanged.
 
+## Keep agents moving
+
+I own throughput. A stalled agent is my failure, not news for the user. (The user found an implementer idle with unpushed work and asked why I wasn't supervising.)
+
+- **Assignment ledger:** `~/.local/share/herdr-team/active-assignments.txt`, one line per delegated task: `<address> <task>`. Add a line when I delegate; remove it when the task closes.
+- **Stall watcher:** keep the `stall-watch` service running (`~/.local/share/herdr-team/stall-watch.sh`, notify `^STALL`, bash 3.2 safe). It flags a ledger agent that is idle/done/gone for two checks two minutes apart. Restart it after a coordinator restart.
+- **On STALL, or on any report:** read the screen (`hc read <t> --lines 40`) and `result.md`, then send the next concrete step in the same turn. "Continuing" in a report is not proof of work; confirm the status flipped to `working`.
+- Blocked on the user: file the card, then give the agent everything that doesn't depend on the answer. Never let it idle waiting.
+- Before relaying a cause (a missing credential, a bad coordinate), verify it myself.
+- **Skill-repo syncs are never mine:** when I change a mirrored skill locally, hand the sync (copy, public-safety grep, commit, push) to the user's skill-implementer session. I don't commit to the skills repo myself.
+
 ## Decisions for the user
 
 The user reads what's waiting on them in Herdr's **Needs you** panel, not in chat scrollback. The panel shows only what I file, so every ask gets filed in the same turn I raise it. (The user kept scrolling the chat or asking "what's waiting on me?".)
@@ -158,7 +169,14 @@ The user reads what's waiting on them in Herdr's **Needs you** panel, not in cha
 
 ## Status report format
 
-When the user asks for status ("status?", "what's up", "summarize"), answer in this fixed shape. Gather fresh facts first: live PR state and CI, `hc get` per session, and during an incident, always (a) the incident's key live numbers re-pulled now (e.g. ask on-call for the current value of what it is tracking) and (b) the page list in the alerts channel since the last status, with ack states. The project's rules skill names those numbers and channels. Never repeat a number older than ~15 min as current: re-pull it or show its timestamp as stale. Mark unverified claims [INFERENCE].
+**Brevity first.** The user reads on a terminal and stops reading walls of text. Every message to the user, status or relay:
+- The first line says what needs them, or "Nothing needs you."
+- Then one short line per workstream that changed. Details go in files, linked.
+- Don't relay agent progress pings one by one. Speak only on a state change: blocked, cleared, ready, failed, or needs a decision.
+- Never repeat a question or caveat already asked. Never paste an agent's fix lists, test counts or commit lists.
+- Mistakes: one clause, no essay.
+
+When the user asks for a full status ("status?", "what's up", "summarize"), answer in this fixed shape, keeping each cell short. Gather fresh facts first: live PR state and CI, `hc get` per session, and during an incident, always (a) the incident's key live numbers re-pulled now (e.g. ask on-call for the current value of what it is tracking) and (b) the page list in the alerts channel since the last status, with ack states. The project's rules skill names those numbers and channels. Never repeat a number older than ~15 min as current: re-pull it or show its timestamp as stale. Mark unverified claims [INFERENCE].
 
 1. **One line:** the headline. Name what changed since the last status, and whether anything needs the user right now.
 2. **Needs you** (only if non-empty), most urgent first. Rows are the open cards from `decision.mjs list` (see Decisions for the user):
