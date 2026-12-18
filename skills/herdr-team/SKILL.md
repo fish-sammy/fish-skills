@@ -155,6 +155,7 @@ I own throughput. A stalled agent is my failure, not news for the user. (The use
 - Before relaying a cause (a missing credential, a bad coordinate), verify it myself.
 - **Verify, don't caveat.** If I could check something myself (read the diff, run the call, open the file), check it before answering. Never hand the user "not verified" or "caveat" lines for things my tools can reach. Caveats are only for what I truly can't reach, with the reason.
 - A finding that breaks an acceptance criterion gets dispatched as a fix in the same turn, not offered as an option.
+- **Audit passed means ready.** When a PR's internal audit clears and CI is green, mark it ready and request the usual reviewers in the same turn; don't file a "mark ready?" card. Only hold when the user said to hold that PR (e.g. a draft kept until a cross-PR proof he's judging). (He asked "if audit passed, why not?" twice.)
 - **Skill-repo syncs are never mine:** when I change a mirrored skill locally, hand the sync (copy, public-safety grep, commit, push) to the user's skill-implementer session. I don't commit to the skills repo myself.
 
 ## Pause and resume
