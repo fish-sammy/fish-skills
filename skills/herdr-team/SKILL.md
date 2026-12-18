@@ -157,6 +157,29 @@ I own throughput. A stalled agent is my failure, not news for the user. (The use
 - A finding that breaks an acceptance criterion gets dispatched as a fix in the same turn, not offered as an option.
 - **Skill-repo syncs are never mine:** when I change a mirrored skill locally, hand the sync (copy, public-safety grep, commit, push) to the user's skill-implementer session. I don't commit to the skills repo myself.
 
+## Pause and resume
+
+The user sometimes says **pause** (taking the laptop out, restarting the machine) and later **resume**. A pause must lose no work and need no re-explaining. (First pause: a worker kept running CI watchers after replying "PAUSED"; one handoff lived only in the state file's prose.)
+
+**Handoff location:** `~/.local/share/herdr-team/pause/` (one pause at a time; move an old one to `pause/archive/<timestamp>/` before writing a new one).
+
+**On "pause":**
+1. For every ledger agent, send: finish the current atomic step (don't leave a half-applied edit or a mid-push), commit or stash local work, stop every watcher, server, Redis, port-forward and background job, release any lease (including process slots), write `pause/<t>.md`, reply `PAUSED <t> <head>` and go idle. Never interrupt a push or a GitHub write mid-flight.
+2. Each `pause/<t>.md` holds: task and brief path, repo + branch + head SHA (pushed or local-only, with stash name), what's done, the exact next step, open findings, leases held/released, processes stopped, anything waiting on the user or another agent.
+3. Verify every agent with `hc ls`: it must show `idle`/`done`, not `working`. Still working after its PAUSED reply means it left something running; interrupt it (`hc interrupt <t>`; the user's "pause" is the authorization for ledger agents) and re-check. Verify no strays: `pgrep -fl 'server.ts|redis-server|anvil|kubectl port-forward'`.
+4. Write `pause/README.md`: timestamp, the reason, a table of every agent (`<t> | task | head | next step | handoff file`), parked/paused-before work kept separate, open decision cards (`decision.mjs list`), external waits (CI runs, reviewers) with ids, and the exact resume order. Copy the ledger to `pause/active-assignments.txt`.
+5. Stop the `stall-watch` service last, so it doesn't flag paused agents.
+6. Tell the user in two lines: paused, where the handoff is, nothing left running. Only after steps 1–5 are verified.
+
+**On "resume":**
+1. Read `pause/README.md`, `decision.mjs list`, and every `pause/<t>.md`. Restore the ledger from `pause/active-assignments.txt`.
+2. Re-check external state first: PR heads, CI results, new review comments since the pause; note anything that changed.
+3. `hc ls`: a missing session means the machine restarted. Recreate it per **New sessions**, same cwd and role, and start it with its handoff file.
+4. Send each agent: "Resume from `pause/<t>.md`," plus anything that changed while paused. Re-acquire leases one owner at a time.
+5. Confirm each flips to `working`, restart `stall-watch`, then report to the user in the usual short format.
+
+Work the user paused separately ("don't resume X yet") stays in `paused-assignments.txt` and is not resumed by a plain "resume"; ask about it in one line.
+
 ## Decisions for the user
 
 The user reads what's waiting on them in Herdr's **Needs you** panel, not in chat scrollback. The panel shows only what I file, so every ask gets filed in the same turn I raise it. (The user kept scrolling the chat or asking "what's waiting on me?".)
