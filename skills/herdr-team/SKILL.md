@@ -44,6 +44,18 @@ Codex quota is mostly unused, while Claude runs near its weekly limit. Default t
 - **Mixed-model doesn't mean top tier:** a two-vendor review needs one Claude pass and one Codex pass, not the most expensive model from each. Pick each pass's model by the risk of the change: Fable and Astra at high effort for fund-moving logic, signatures, security fixes and the first audit of a contract or protocol change; Opus or Sonnet plus Codex Sol or Astra at medium effort for CI and workflow changes, config, release plumbing and delta rounds. Name the model and effort of each pass in the audit prompt. (A docs-and-CI review once got Fable plus Astra by default.)
 - **Audit fan-out:** two-model audits (Claude + Codex) only for money, security, contract and workflow changes. Trivial deltas (docs, changelogs/STABILITY notes, PR text, comments, test-only additions with no production code) get no audit at all, single- or mixed-model: I verify the diff's file list and content myself. Other low-risk deltas (small production fixes outside those paths) get one Codex Astra pass. Every audit prompt names which applies.
 
+### Upgrading to a new model version
+
+When a provider ships a new version of a model in the table (e.g. Opus/Sonnet 5.5 → 5.6):
+1. `omp models refresh <provider>`, then confirm the exact id appears in `omp models <provider>`.
+2. Smoke-test each new id: `omp --model <provider>/<id> -p "Reply with exactly: OK" --no-extensions`. Don't switch on a catalog entry alone.
+3. Back up `~/.omp/agent/config.yml` (`config.yml.bak-<YYYYMMDD>`), then rename the old id everywhere it appears: `modelRoles`, `task.agentModelOverrides`, `retry.fallbackChains`. Keep effort suffixes (`:high`, `:medium`). Touch only the upgraded family; leave Fable, Haiku and Codex roles alone unless they changed too.
+4. Same rename in this skill's model table, `~/.omp/agent/rules/review-roster.md`, and `~/.omp/agent/agents/*.md` if they pin ids. Find them with `rg -l 'old-id' ~/.omp/agent` (skip sessions/logs/backups).
+5. Mirror the skill edit through the skill-implementer session.
+6. Scope: omp config and skills only. Don't change `~/.claude/settings.json` or Codex config unless the user asks.
+7. Verify: `rg` shows no old ids left in those files, and `omp -p` on the new default answers.
+8. Tell the user: running herdr agents keep their old model until restarted or switched (see "Switching a stuck agent's model"); new sessions pick up the change.
+
 ## Context and cache trimming
 
 Every turn re-reads the session's whole cached context, so a bloated idle agent costs on every message it gets. I decide when to trim; agents don't.
