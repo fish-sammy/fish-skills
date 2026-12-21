@@ -28,13 +28,13 @@ Codex quota is mostly unused, while Claude runs near its weekly limit. Default t
 
 | Work | Model |
 | --- | --- |
-| Coordinator (me) | `anthropic/claude-opus-5-5` |
+| Coordinator (me) | `anthropic/claude-opus-5-6` |
 | Implementer: ordinary features, refactors, CI/tooling, non-security bug fixes | `openai-codex/gpt-6.2-sol` |
-| Implementer: security-adjacent fixes (vulnerabilities, audit findings), or hardest design/debugging | `anthropic/claude-opus-5-5`; `anthropic/claude-fable-5-2` for the hardest |
+| Implementer: security-adjacent fixes (vulnerabilities, audit findings), or hardest design/debugging | `anthropic/claude-opus-5-6`; `anthropic/claude-fable-5-2` for the hardest |
 | Reviewer: high-risk audits (fund-moving logic, signatures, security fixes, first audit of a contract or protocol change) | Claude pass on `anthropic/claude-fable-5-2` plus a Codex pass on `openai-codex/gpt-6.3-astra`, high effort |
-| Reviewer: CI and workflow changes, config, release plumbing, audit delta rounds | Claude pass on `anthropic/claude-sonnet-5-5` or `anthropic/claude-opus-5-5` plus a Codex pass on `openai-codex/gpt-6.2-sol` or `openai-codex/gpt-6.3-astra`, medium effort |
+| Reviewer: CI and workflow changes, config, release plumbing, audit delta rounds | Claude pass on `anthropic/claude-sonnet-5-6` or `anthropic/claude-opus-5-6` plus a Codex pass on `openai-codex/gpt-6.2-sol` or `openai-codex/gpt-6.3-astra`, medium effort |
 | Reviewer: low-risk deltas, text/test-only checks | `openai-codex/gpt-6.3-astra` |
-| PM, Linear grooming, watchers, status probes | `openai-codex/gpt-6.2-sol`; `anthropic/claude-sonnet-5-5` if Codex is out of quota |
+| PM, Linear grooming, watchers, status probes | `openai-codex/gpt-6.2-sol`; `anthropic/claude-sonnet-5-6` if Codex is out of quota |
 | Mechanical edits, data collection | `openai-codex/gpt-6-luna` |
 
 - Set the model when starting a session (`--argv '["omp","--model","<id>"]'`), and switch an existing one before handing it work of a different class (see "Switching a stuck agent's model").
