@@ -55,6 +55,7 @@ When a provider ships a new version of a model in the table (e.g. Opus/Sonnet 5.
 6. Scope: omp config and skills only. Don't change `~/.claude/settings.json` or Codex config unless the user asks.
 7. Verify: `rg` shows no old ids left in those files, and `omp -p` on the new default answers.
 8. Tell the user: running herdr agents keep their old model until restarted or switched (see "Switching a stuck agent's model"); new sessions pick up the change.
+9. The coordinator session keeps the model catalog and active model it started with. Its task subagents inherit that old model, and `task` refuses the new ID ("No available model matches") until the coordinator restarts. Say so in the upgrade report and restart the coordinator before spawning more subagents.
 
 ## Context and cache trimming
 
