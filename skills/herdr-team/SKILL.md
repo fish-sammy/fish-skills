@@ -24,6 +24,12 @@ Before dispatching, run `bash scripts/check-model-guides.sh` from the skill dire
 
 ## Model per role
 
+Codex quota is mostly unused while Claude runs near its weekly limit. Default to Codex where it fits; reserve Claude for work Codex cannot or will not do. Planning uses Opus.
+
+Route defensive security work to Anthropic because Codex can stop on cybersecurity policy. Keep the separate Codex audit pass where the table calls for one and policy permits it. Never move a stopped task to another provider to bypass a safety stop.
+
+Check `omp usage` when the right provider is low on quota. Use the best available model that fits non-security work and disclose the substitute in the dispatch. For security work, wait or ask the user instead of switching providers.
+
 | Work | Model | Effort |
 | --- | --- | --- |
 | Coordinator | `anthropic/claude-opus-5-6` | `medium` |
@@ -34,7 +40,7 @@ Before dispatching, run `bash scripts/check-model-guides.sh` from the skill dire
 | High-risk audits (fund movement, signatures, security fixes, first contract or protocol audit) | `anthropic/claude-opus-5-6` and `openai-codex/gpt-6.3-astra` | `high` |
 | CI, workflows, config, release plumbing, routine audit deltas | `anthropic/claude-sonnet-5-6` or `anthropic/claude-opus-5-6`, plus `openai-codex/gpt-6.2-sol` or `openai-codex/gpt-6.3-astra` | `medium` |
 | Other low-risk production reviews | `openai-codex/gpt-6.3-astra` | `medium` |
-| PM work, watchers, status probes | `openai-codex/gpt-6.2-sol` | `medium` |
+| PM work, watchers, status probes | `openai-codex/gpt-6.2-sol`; `anthropic/claude-sonnet-5-6` if Codex is out of quota | `medium` |
 | Tiny mechanical edits, field extraction; independently delegated narrow tasks | `openai-codex/gpt-6-luna` | `low` for tiny edits or extraction; `high` for a subagent with its own assignment |
 
 - Set effort explicitly at start and resume (`--model <id>:<effort>`); a short follow-up on `auto` can pick low for hard work. Verify the effective value in the session log (`thinking_level_change`). When the work class changes, set the new value once at a task boundary, using an explicit resume if necessary. Shift+Tab (`hc keys <t> shift+tab`) cycles effort; don't step through multiple levels during work. A top-level change can invalidate the prompt cache. Raise effort rather than adding “think harder.”
@@ -123,14 +129,14 @@ When several sessions fit equally, ask the user. Never pick one silently. Use se
    - **Done and proof.** Name the behavior or artifact, the checks to run, and which failures to fix before reporting. Prescribe steps only where order matters.
    - **Context and paths.** Name the repo and exact branch, commit, or PR.
    - **Scope and approvals.** Name what is out of scope, what may proceed without asking, and what needs approval. Prefer saying what to do; state each constraint's scope and reason. Write “ask before X” if approval is possible.
-   - **Reporting.** Include the report block below. Use short, complete sentences and state real deadlines without token budgets.
+   - **Reporting.** Include the report block below. Use short, complete sentences. State any deadline, whether speed or thoroughness matters more, and whether the user is available for a decision. Leave out token budgets.
 
    The prompt must end with:
    > Run the named acceptance checks and fix failures caused by your change. The steps listed as approved need no check-in; ask before taking a step listed as requiring approval. Answer messages from other agents and carry on. End your turn only when done or truly blocked; finish everything that doesn't depend on the blocker.
    >
    > Write `<task-dir>/result.md`. Start with `done`, `blocked`, `decision needed`, or `progress` and the exact commit (or `no commit`). Give each check and result, then list failures, assumptions, and unchecked work separately. Correct earlier claims if the evidence changed. For a decision, give options, your recommendation, and what you can still do.
    >
-   > Send one line to the coordinator with the state, commit, and result path at a milestone, decision, material defect, or real blocker. Report environment failures promptly with evidence. Start new terminals or agents only if this brief authorizes it.
+   > Send one line to the coordinator with the state, commit, and result path at a milestone, decision, material defect, or real blocker. Report environment failures promptly as `ENV: <what broke, where, evidence>`. Start new terminals or agents only if this brief authorizes it.
    Include the Rust cache rule below whenever an agent might compile Rust, including audits and build warmups. For any task that uses a worktree or scratch checkout, include the cleanup rule and require a cleanup receipt before reporting done.
    **Security fixes:** brief the fixed invariant, the defensive change and normal-path or boundary tests. Never ask for a reproduction, a PoC or a vulnerable-path test, and route the work to a Claude model. (A repro request in one brief hit a Codex cybersecurity policy stop and the ticket sat Blocked.) A test that the patched code refuses a bad input is a boundary test and is allowed; don't decline a reviewer's refusal-test request under this rule. (A reviewer's must-fix sat for a round because it was misread as a banned trigger.)
    **Release order:** a consumer update (SDK, client) opens only after every upstream release it depends on has shipped. Never propose opening it earlier, even to unblock a reviewer.
@@ -311,7 +317,7 @@ I am the coordinator: I don't implement, review or investigate myself; I route w
 - **Before closing:** never a `working` session; check its worktrees for uncommitted or unpushed work (`git status --porcelain`, `git rev-list @{u}..HEAD`); write a handoff line in the task record naming the new owner, result files and worktrees.
 - **How:** `herdr-app do tab.close --id <tab-id> --confirmed true` (tab IDs from `herdr-app ls`). Apply the disk-cleanup rules above to every task-owned worktree; record any checkout retained for the new owner.
 - **Park, don't forget:** add each closed session to `~/.local/share/herdr-team/parked-sessions.md` (space, tab name, session id, context). Find the id by title: `head -c 4000 ~/.omp/agent/sessions/<cwd-dir>/*.jsonl | grep '"title"'`.
-- **Need more capacity later? Resume a parked session before creating a new one.** Prefer matching task context, then recency. Follow “Parking and resuming agents,” keep the resumed terminal with `hc keep`, and clear its parked record after verifying the resume.
+- **Need more capacity later? Resume a parked session before creating a new one.** Prefer matching task context, then recency. Follow “Parking and resuming agents.” If reopening the terminal, use its original space and tab name. Keep it with `hc keep` and clear its parked record after verifying the resume.
 - Report trims, handoffs and resumes in the next status to the user.
 
 Never `hc server stop|restart`, never restart Herdr, never kill or interrupt the user's sessions without explicit authorization. `hc interrupt <t>` stops a turn; use it only when the user authorizes it.
@@ -333,7 +339,7 @@ Never `hc server stop|restart`, never restart Herdr, never kill or interrupt the
 - **Post inline comments wherever the diff can anchor them.** Put each distinct actionable finding on the closest relevant changed line. Add a GitHub suggestion when an exact, feasible fix was verified under the review policy. Use the review body for cross-cutting findings or findings outside the diff. Don't duplicate existing threads or disclose sensitive details.
 - **Independent audit before "ready".**
   - **Logic and money paths** (logic, workflows, validation, security) get an exact-SHA audit by one reviewer session independent of the implementer. Run it at the head the implementer proposes to mark ready, not after every fix commit. Fix commits made in response to an audit get one delta audit of the findings plus any regressions.
-  - **Models.** Use distinct Claude and Codex passes for high-risk and workflow audits. Select models and effort from the table; name the models that actually ran in the receipt.
+  - **Models.** Use distinct Claude and Codex passes for high-risk and workflow audits, including high-risk cross-service changes. Select models and effort from the table. For a low-risk delta that needs review, the reviewer can choose its model. Name the models that actually ran in the receipt.
   - **What counts.** An implementer self-check does not count. Route valid findings back to the same implementer before project re-review.
   - **Exception: minor, safe fixes need no re-audit.** Examples: comment, doc or PR-body wording, copyable doc examples, test-assertion tightening. The coordinator then verifies the delta itself: reads the diff on the exact head, confirms it matches the request and touches nothing riskier, and confirms CI passes on that head. Anything touching logic, workflows, validation, security, or money paths still gets the audit. When unsure, audit.
 - **Keep the implementer useful during the audit:** it may prepare read-only work. It may create or reuse a worktree pinned to the audited SHA and inspect code and tests. It may run a bounded compile-only warmup, such as `cargo check`. Check load first and avoid builds that compete with reviewers. If resources are tight, skip the warmup and report why.
@@ -364,7 +370,7 @@ Never `hc server stop|restart`, never restart Herdr, never kill or interrupt the
 - **Repo settings stay minimal:** before proposing a new ruleset, environment or policy, read the existing ones in full (rules, include patterns, `bypass_actors`, environment secrets and reviewers) and extend one of them. A new settings object needs a reason that still holds after that read; an audit finding or an agent's suggestion is not one by itself. Propose the smallest change once, with what it protects; never create, delete and recreate settings across a conversation.
 - **Agent reports to the coordinator are one or two lines:** every `hc send` lands in the terminal the user reads. Every brief says: report the verdict or state, the head and a file path; put lists, before/after text, tables and findings in a file in the task dir. Never ask an agent to "send me" a list or a diff; ask it to write the file. A long incoming report is the coordinator's fault for asking.
 - **Closing a PR means removing all of it:** when a PR is closed as superseded, in the same step delete its remote branch, its worktree and its local branch. If one commit is still wanted, move it first, then delete. Never leave a closed PR's branch "in case". Sweep worktrees whenever a PR merges or closes, not when the user asks.
-- **Switching a stuck agent's model:** `hc send` wraps text in an `<hc>` tag, so slash commands arrive as chat. Type `hc keys <t> / m o d e l space <one key per character of the model id>`, read the picker with `hc read`, then `hc keys <t> enter`. Verify the resulting model and effort. A quota or availability fallback is not a safety stop; never switch providers to bypass a safety stop.
+- **Switching a stuck agent's model:** `hc send` wraps text in an `<hc>` tag, so slash commands arrive as chat. Type `hc keys <t> / m o d e l space <one key per character of the model id>`, read the picker with `hc read`, then `hc keys <t> enter`. Verify the resulting model and effort. If quota or availability blocks the required Claude pass, wait or ask before reassigning it to a qualified reviewer on the same team. Never switch providers to bypass a safety stop.
 - **Routine steps are never questions for the user:** run the applicable review gate, mark green and cleared PRs ready, dispatch fixes for valid findings, and answer reviewers promptly. Ask once for design, policy, scope, or destructive actions that need approval.
 - **Fix what the user names:** asked to fix a setting, fix the setting. Never substitute a code change (a new workflow, a gate job) without asking first, and never leave a blocking setting in place while waiting for one. If the setting alone can't do all they asked, do what it can and say the limit in one line.
 - **Skill-repo work goes to an agent:** edits to the published skills and commits to their repo are delegated to a `fish-skill-implementer` session (start one if none exists), like any other repo work. The coordinator writes the brief and verifies the leak check and parity; it doesn't edit or commit the skills itself.
