@@ -80,6 +80,12 @@ My context is the most expensive in the team: every agent report re-sends my who
 
 A busy owning agent, a full context or the user's unsent draft is not a reason to give the work to another team's idle agent, reviews included. Compact the owner and confirm its context bar dropped, or start `<team>-<role>-2` in that team's space. Compacting: type `/compact`, press Enter on the highlighted entry, then leave it alone; any further key cancels it.
 
+## Parking and resuming agents
+
+Park idle agents when the user asks to free memory; offer it when the machine is short of memory. Never park an agent that is working, has an unsent draft, or owns a live watch. Check watch ownership before running `zsh scripts/agent-session.sh park <terminal>` from the skill directory.
+
+Use `zsh scripts/agent-session.sh resume <terminal> <model> <prompt-file>` with the model suited to the task; the saved session may name an older one. Report the agent back on task only after the script prints `OK` with `omp working`. `OK` without a prompt file proves only that the agent is live. (A shell received a tagged chat message instead of a command, and the coordinator reported an unverified resume.) If the tab has no shell, start a new terminal with `omp --resume <session-file> --model <model>` and verify dispatch there.
+
 ## Project rules
 
 Rules specific to one employer or project live in their own unpublished rules skill (`skill://<project>-agent-team`), not here. Before dispatching work in a project, read its rules skill and put the relevant rules in the brief. Each rules skill's description lists the repos, spaces and sessions it covers, and the skill keeps the project specifics behind this skill's generic examples.
@@ -309,6 +315,8 @@ I am the coordinator: I don't implement, review or investigate myself; I route w
 Never `hc server stop|restart`, never restart Herdr, never kill or interrupt the user's sessions without explicit authorization. `hc interrupt <t>` stops a turn; use it only when the user authorizes it.
 
 ## Delegation policy (carried from omp-sessions)
+
+- **Keep local checks narrow.** Before pushing, read what the pre-push hook runs and cap test workers. Never run wide local test suites or retry a heavy hook in a loop; let CI run the full suite. Skip a hook only with the user's approval. (A hook started ten workers and databases, making the laptop unusable.)
 
 - **Probes are allowed:** status probes to any session ("what are you working on?") are permitted. Read the screen first (`hc read`); probe only when the screen does not answer the question. The draft check and the never-steer-a-working-session rule still apply.
 - **Code quality skills:** every implementer handoff requires `skill://fish-code` before code changes, plus `skill://rust-skills` for Rust, and a report of what each skill changed. Every review handoff (PR review, re-review, and self-audit) explicitly requires the lead and each model pass to read and apply `skill://fish-review` and its review decisions before reviewing; also use `skill://rust-skills` for Rust. Have the lead confirm skill use in the receipt. Report quality defects as findings, not nits. Standing bans: stringly-typed labels, outcomes and reasons (use enums with an exhaustive `label()`, converting to a string only at the boundary), duplicated vocabularies that can drift, index-based mappings, and needless per-iteration allocation.
