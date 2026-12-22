@@ -20,7 +20,7 @@ This skill replaces the `omp-sessions` skill: no bridge, job IDs, Collab links o
 
 On the first coordinator turn after launch or resume, apply the quiet transcript profile to this session before dispatching work: `display.toolActivity = "hidden"`, `display.showTokenUsage = false`, `display.advisorCollapsedLines = 1`, and `hideThinkingBlock = true`. Write only differing values through their individual `cfg://` keys. This caps collapsed Advisor previews; it does not disable Advisor, hide errors or decisions, or change other sessions. Keep settings session-local. Report only a setting that could not be applied.
 
-Before dispatching, run `bash scripts/check-model-guides.sh` from the skill directory (requires Ruby with YAML support). Research any missing ID before assigning work to that model. Re-run the check when adding or changing a model, even if the coordinator has not restarted.
+Before dispatching, run `bash scripts/check-model-guides.sh` from the skill directory (requires Ruby with YAML support). It checks both guidance and source records. Research any missing ID before assigning work to that model. Re-run it after any addition or upgrade, even if the coordinator has not restarted.
 
 ## Model per role
 
@@ -49,18 +49,18 @@ Check `omp usage` when the right provider is low on quota. Use the best availabl
 
 ### Upgrading to a new model version
 
-Follow this process for a new model as well as a version upgrade. Assign no work to it until its official guidance is read and its exact ID has a dated section with source links in the model guides.
+Follow this process for a new model as well as a version upgrade. Assign no work to it until its exact ID has distilled guidance and a dated research record.
 
-1. Read the vendor's announcement, what's-new page, migration guide, prompting guide, and effort guide for that exact model in full. Use vendor pages, not search summaries. Start at [Claude Docs](https://platform.claude.com/docs) (models, prompting, effort), [Anthropic News](https://www.anthropic.com/news), [OpenAI's latest-model guide](https://developers.openai.com/api/docs/guides/latest-model), and [OpenAI model selection](https://learn.chatgpt.com/docs/model-selection). Note any page the vendor does not publish; don't substitute a different model's guidance without labeling it.
+1. Open [model research sources](references/model-sources.md) only when adding or updating a model. From its vendor indexes, read the exact model's announcement, what's-new page, migration guide, prompting guide, and effort guide in full. Use vendor pages, not search summaries. Note unavailable pages and label family or sibling guidance separately.
 2. Run `omp models refresh <provider>` and confirm the exact ID in `omp models <provider>`. Smoke-test each new ID: `omp --model <provider>/<id>:<effort> -p "Reply with exactly: OK" --no-extensions`.
 3. Back up `~/.omp/agent/config.yml`. Update the upgraded family's pins and explicit effort in `modelRoles`, `task.agentModelOverrides`, `retry.fallbackChains`, the review roster, and any agent profiles that pin it. Scope is omp config and skills; ask before changing other clients.
-4. Update this table's effort column, [model guides](references/model-guides.md), and prompt text the vendor guide contradicts. Mirror through the skill-implementer session. Verify the old ID is absent from the changed pins and `omp -p` answers on the new default. An ID rename alone is not a finished upgrade.
+4. Update this table's effort column and any contradicted prompt text. Put paste-ready wording in [model guides](references/model-guides.md) and record the exact ID, date read, and links on one line in [model sources](references/model-sources.md). Mirror through the skill-implementer session. Verify the old ID is absent from the changed pins and `omp -p` answers on the new default. An ID rename alone is not a finished upgrade.
 5. The coordinator retains its startup catalog and model: `task` may inherit the old model or reject the new ID with `No available model matches`. Restart the coordinator before spawning more subagents.
 6. Run `bash scripts/check-model-guides.sh` from the skill directory against the updated config and table. Research and document any missing ID before assigning work to that model. Report in a few bullets what changed, what passed, and which running sessions still need switching or restarting.
 
 ## Context and cache trimming
 
-Switch models at a task boundary with a written handoff: exact paths, decisions, evidence, checks (including dead ends), and next step. Reasoning may not transfer; see [model guides](references/model-guides.md#assignments-follow-ups-and-reports). For Astra, Sol, and Luna, trim or compact before requests reach 272,000 input tokens, where OpenAI API long-context rates apply to the whole request.
+Switch models at a task boundary with a written handoff: exact paths, decisions, evidence, checks (including dead ends), and next step. Reasoning may not transfer. For Astra, Sol, and Luna, trim or compact at a task boundary before requests reach 272,000 input tokens.
 
 Every turn re-reads the session's whole cached context, so a bloated idle agent costs on every message it gets. I decide when to trim; agents don't.
 

@@ -30,15 +30,19 @@ begin
   end
   ids.reject! { |id| id == 'apple/on-device' || id.start_with?('web/') }
 
-  guides = File.read(File.join(skill_dir, 'references/model-guides.md'))
-  documented = guides.scan(/^## `(#{model_id})`\s*$/).flatten
-  missing = ids.uniq.sort - documented
-  if missing.empty?
-    puts "Model guides: all #{ids.uniq.size} IDs covered."
-  else
-    missing.each { |id| puts "Missing model guide: #{id}" }
-    exit 1
-  end
+  ids = ids.uniq.sort
+  guides_path = File.join(skill_dir, 'references/model-guides.md')
+  sources_path = File.join(skill_dir, 'references/model-sources.md')
+  guides = File.exist?(guides_path) ? File.read(guides_path) : ''
+  sources = File.exist?(sources_path) ? File.read(sources_path) : ''
+  documented = guides.scan(/^## `(#{model_id})`[ \t]*$/).flatten
+  sourced = sources.scan(%r{^\| `([^`]+)` \| [A-Z][a-z]{2} \d{1,2}, \d{4} \| [^\n]*\]\(https://[^)\n]+\)[^\n]* \|$}).flatten
+  missing_guides = ids - documented
+  missing_sources = ids - sourced
+  missing_guides.each { |id| puts "Missing model guide: #{id}" }
+  missing_sources.each { |id| puts "Missing model sources: #{id}" }
+  exit 1 unless missing_guides.empty? && missing_sources.empty?
+  puts "Model guides and sources: all #{ids.size} IDs covered."
 rescue SystemCallError, Psych::Exception, ArgumentError, TypeError => e
   warn "Cannot check model guides: #{e.message}"
   exit 2
