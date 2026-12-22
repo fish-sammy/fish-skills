@@ -1,127 +1,123 @@
 # Model guides
 
-Use the section for the agent's exact model before writing a brief or a longer message. Starting efforts and dispatch rules here are team defaults, not API defaults unless stated.
+Use `bash scripts/agent-prompt-rules.sh <terminal>` from the skill directory before the first message, after a model change, and before a longer follow-up. For a planned model, use `--model <id>:<effort>`. `--reader` prints the model and recipient instructions to paste into a brief or use when writing to a peer.
 
-## Assignments, follow-ups, and reports
+One assignment per message: goal and why; done and how to prove it; context and paths; what is out of scope; what is approved and what needs approval; how to report. State what to do and why. Use effort settings rather than “think harder” or a token budget. Ask for evidence and a short rationale, not private reasoning.
 
-One assignment per message: goal and why; done and how to check it; context and paths; out of scope; what is already approved and what needs approval; how and when to report. Use plain, complete sentences. State why each constraint exists. Keep skills short and link to details. Set effort in the harness, not with “think harder” or token budgets. Ask for evidence and a short rationale, not a Claude model's private reasoning trace ([Anthropic guidance](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/categories#reasoning-extraction); [OpenAI reasoning best practices](https://developers.openai.com/api/docs/guides/reasoning-best-practices)).
+For a follow-up, answer the question first. Give the decision and reason, what changes, what stays the same, and the next step. Tell the agent what work can continue. Send actionable messages, not bare “go,” routine status, or thanks alone.
 
-Before the first message to an agent, after any model change, or before a longer follow-up, run `bash scripts/agent-prompt-rules.sh <terminal>` from the skill directory; for a planned model use `--model <id>:<effort>`. Use `--reader` for paste-ready recipient guidance, including for coordinator and peer messages. In a follow-up, answer the question first. Give the decision and reason, then the next step. Name what changes, what stays the same, and what should continue meanwhile. Send a decision or next step rather than bare “go,” status, or thanks.
-
-Parallelize independent reading, tests, triage, or summarization; assign one writer per shared change to avoid conflicts ([OpenAI subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)). Say what to do rather than what to avoid where possible ([Claude prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)).
-
-Switch models at a task boundary with a written handoff. Opus 5.6 reasoning does not transfer to another model; of the other models in this skill, Opus 5.6 alone can read reasoning from Sonnet 5.6 or Fable 5.2. OpenAI can drop reasoning when leaving a model family or downgrading within one. For [Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra), [Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol), and [Luna](https://developers.openai.com/api/docs/models/gpt-6-luna), OpenAI API input and cache rates double for the full request above 272,000 input tokens; trim or compact at a task boundary before then. Keep startup effort fixed unless the work changes: [Claude per-message effort](https://platform.claude.com/docs/en/build-with-claude/effort#change-effort-mid-conversation) preserves the cache, unlike a top-level change that can invalidate it. Check client and model support before relying on that distinction.
-
-Use the report block in [Delegate](../SKILL.md#delegate) for every brief. Write for a reader who hasn't seen the work: name things in full, skip tool narration, and put evidence in the result file. Mark the exact commit or say `no commit`. Send only for a milestone, a decision, a defect others need to know about, or a real blocker.
+Use the report block in `SKILL.md`. Lead with the state and exact commit, separate evidence from assumptions and unchecked work, and link the result file. Give each overlapping change one writer; parallelize independent exploration, tests, triage, or summaries.
 
 ## `anthropic/claude-opus-5-6`
 
-Guides read: Dec 23, 2026 · [What's new](https://platform.claude.com/docs/en/models/opus-5-6/whats-new-opus-5-6) · [Migration](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide) · [Prompting](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6) · [Effort](https://platform.claude.com/docs/en/build-with-claude/effort#recommended-effort-levels-for-claude-opus-5-6)
-
 ### When this model does the work
 
-Use for coordination, long coding work, and demanding reviews. Start at the API default `medium`; use `high` for high-risk audits. The same effort label is not equivalent to Opus 5.5. Give a goal and a check; leave the method open. Name where to read and which slow checks to run and how often. Present another agent's warning as a claim to check, not a rule. Ask for short, grammatical reports rather than fragments. Opus can miss system messages right after tool results; open an in-flight decision with “Coordinator, decision on your question about X:”. For time estimates, name who will do the work; the model otherwise tends to assume it will.
+- **Reads wide or runs lengthy checks.** “Read the named files first. Run the named slow checks once on the final revision; repeat only if the result or a subsequent change warrants it.”
+- **Treats warnings as rules or pauses over minor side effects.** “Verify other agents' cautions against evidence. Continue with approved work; flag material side effects and ask before an unapproved risky step.”
+- **Brevity rules can make prose hard to read.** “Use short, complete sentences. Separate what you tested from what you assumed.”
+- **Plans can use the wrong executor's timeline.** “Estimate for the person or agent named to do the work; state the assumption if they are not named.”
 
-**Example:** “Review the invoice timeout fix. Prove that only retryable failures retry; read the changed service and its caller, and run the targeted integration check once on the final revision. Treat the duplicate-charge warning as a hypothesis. Read and test locally; ask before changing code. Report findings with evidence.”
+**Example:** “Check whether the export retries only transient failures. Read the handler and retry helper; run their integration check once. The duplicate-request warning is a hypothesis. Do not change code; report the evidence in full sentences.”
 
 ### When this model is the reader
 
-Open with who is writing and what this is: “Implementer, decision on the export format: …”. Mark an uncertain warning “please check” or cite the source of a firm rule. Point to exact files and lines. Use complete sentences, and separate tests from assumptions.
+Open with the sender and purpose: “Implementer, decision on the export: …”. Point to exact files and lines. Mark a warning “please check” or cite the rule that makes it binding. Use complete sentences; separate tests from assumptions.
 
 ## `anthropic/claude-sonnet-5-6`
 
-Guides read: Dec 23, 2026 · [What's new](https://platform.claude.com/docs/en/models/sonnet-5-6/whats-new-sonnet-5-6) · [Migration](https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide) · [Prompting](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6) · [Effort](https://platform.claude.com/docs/en/build-with-claude/effort#recommended-effort-levels-for-claude-sonnet-5-6)
-
 ### When this model does the work
 
-Use for routine reviews and bounded changes. The API default moved from `high` to `medium`; at `low` it checks its work less. Ask for the smallest complete change. Say where it may make a reversible choice and where it must ask. Require every change, failure, assumption, and untested part. In handoffs and compaction notes, preserve exact paths, earlier decisions, and negative results; summaries can drop them.
+- **May stop to resolve reversible ambiguity.** “Choose a sensible reversible default, say what you chose, and finish. Ask before unapproved steps that are risky or hard to undo.”
+- **Can broaden a bounded change.** “Make the smallest change that fully solves the request. Suggest adjacent changes without making them.”
+- **Checks less at low effort; reports can omit failures or assumptions.** “Run the named checks. List every change and any failure, assumption, or case you did not read or test.”
+- **Compaction can drop early paths and results.** “In the handoff, keep exact paths, decisions, checks, and negative results.”
 
-**Example:** “Fix the duplicate heading in the export. Change only the export template and run the export test. Choose a label consistent with nearby entries; ask before changing the file format. List all changes, failures, assumptions, and unchecked cases.”
+**Example:** “Remove the duplicate title in the export. Edit the template only and run the export test. Choose the existing label; ask before changing the format. Report changes, failures, assumptions, and unchecked cases.”
 
 ### When this model is the reader
 
-In a follow-up, keep exact paths and early decisions even if they were mentioned before. List what failed or was unchecked; distinguish a reversible choice it can make now from an approval it needs.
+Keep exact paths, early decisions, and negative results. Name what was unchecked and the reversible choice it can make now. State explicitly what still needs approval.
 
 ## `anthropic/claude-fable-5-2`
 
-Guides read: Dec 23, 2026 · [What's new](https://platform.claude.com/docs/en/models/fable-5-2/whats-new-fable-5-2) · [Prompting](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2) · [Effort](https://platform.claude.com/docs/en/build-with-claude/effort#recommended-effort-levels-for-claude-fable-5-2)
-
 ### When this model does the work
 
-Start with the latest Opus; reserve Fable for the hardest long unattended work where higher-effort Opus misses the acceptance bar. Start at the API default `high`; early stopping is more common at `low` and `medium`. Give the whole task up front and use the finish-the-task block. Name exactly what is approved. It reads “never” literally; scope rules and remove stale cautions. Leave out “you own this codebase” when the diff must stay small. Ask for plain full sentences in reports.
+- **Can end a long turn early, especially at lower effort.** “Finish the whole task, including checks. Diagnose ordinary errors or timeouts and take the next authorized step. If a real blocker remains, finish independent work and say exactly what is blocked and why.”
+- **Bare approvals and accumulated cautions can stall work.** “You may run the named checks in staging. Ask before changing production.” Keep each rule scoped; state exactly what is approved.
+- **Ownership framing can widen edits.** “Change only the importer and its focused test. Flag unrelated refactors without doing them.” Leave out “you own this codebase.”
+- **Long reports can rely on hidden context.** “Write full sentences for someone who did not see your work. Name the artifact and the check result.”
 
-**Example:** “Repair the importer and verify it on staging using the sample archive. You may run the staging import and read logs. Ask before modifying production. Finish the whole task; if staging is blocked, finish the local checks and say what remains. Report outcomes in plain sentences.”
+**Example:** “Repair the importer and run the sample import on staging. Staging is approved; ask before touching production. Finish the whole task; if staging is blocked, finish the local checks and say why.”
 
 ### When this model is the reader
 
-Give the decision in full: “Yes, run the import on staging; ask before touching production.” Separate a real blocker from a caution. Say what independent work can continue. Write in complete sentences.
+Give the full decision: “Run the import on staging; ask before touching production.” Separate a firm restriction from a caution, say what work can continue, and use full sentences.
 
 ## `openai-codex/gpt-6.3-astra`
 
-Guides read: Dec 23, 2026 · [GPT-6.3 Astra prompting and migration](https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra) · [GPT-6 Astra family guidance on conflicting instructions](https://developers.openai.com/api/docs/guides/latest-model/gpt-6-astra#instruction-following) · [Reasoning effort](https://developers.openai.com/api/docs/guides/reasoning#reasoning-effort)
-
 ### When this model does the work
 
-Use for independent judgment and difficult reviews. Start at `medium` for routine reviews and `high` for high-risk audits. Try `xhigh` for security or code review only if evaluations show a gain. OpenAI offers [persistent reasoning](https://developers.openai.com/api/docs/guides/persistent-reasoning) for many rounds of testing; it is not the default. Specify outcome, verification, and what the agent may do alone; leave the method open. Strip broad style rules and reconcile conflicts between skills and repository instructions such as `AGENTS.md`. Name the invariant, decided points, per-finding evidence, and verdict words. Invite disagreement backed by evidence. Require a fresh report without working shorthand.
+- **Can pause over authorization or an obstacle.** “Read and test locally without asking. Ask before posting. If one path is blocked, try another within scope and finish independent checks.”
+- **Broad style rules or conflicting instructions can distract from the proof.** “Keep the existing repo conventions. If instructions conflict, name both and which one applies. Use any method that proves the stated outcome.”
+- **A proposed conclusion can anchor a review.** “Challenge my assumption. For each finding give the invariant, evidence, triggering condition, and consequence. Return APPROVE, COMMENT, or REQUEST_CHANGES.”
+- **Reports can carry internal shorthand.** “Write for a new reader. Include the finding and evidence, not private notes or the sequence of tools used.”
 
-**Example:** “Audit whether two retries can store the same invoice on this head. The storage API is fixed; challenge other assumptions. Read code and run focused checks without asking; ask before posting. Give the triggering condition, evidence, and effect for each finding. Return APPROVE, COMMENT, or REQUEST_CHANGES, with a report a new reader can follow.”
+**Example:** “Audit whether retries can store the same invoice twice. The storage API is fixed; challenge other assumptions. Read and run focused checks; ask before posting. Give the trigger, evidence, impact, and verdict.”
 
 ### When this model is the reader
 
-Lead with the requested decision or verdict, the invariant, and the evidence. In a follow-up, say which decisions are fixed and where independent judgment is welcome. Name any conflicting instruction precisely instead of implying that it blocks the work.
+Lead with the decision or verdict, invariant, and evidence. Separate fixed decisions from assumptions it can challenge. If instructions conflict, quote the relevant lines and identify their source.
 
 ## `openai-codex/gpt-6.2-sol`
 
-Guides read: Dec 23, 2026 · [GPT-6.2 Sol model](https://developers.openai.com/api/docs/models/gpt-6.2-sol) · [OpenAI reasoning best practices](https://developers.openai.com/api/docs/guides/reasoning-best-practices) · [GPT-6.2 Astra sibling guidance on verification and coding scope](https://developers.openai.com/api/docs/guides/latest-model/gpt-6.2-astra)
-
 ### When this model does the work
 
-Use for everyday implementation and cross-system debugging. Start at `medium`; choose `high` for long or cross-system work and `xhigh` when causes interact. Write as to a colleague who knows the project. State the finish line, what review will inspect, and where to be exhaustive. Reuse what exists; avoid needless helpers. Add a test only for a regression existing checks would miss. Exercise the production call path in a test environment, not just the edited function. On long work use the finish-the-task block. Write the result afresh, without working shorthand.
+- **A vague finish line can leave callers unchecked.** “Done means the normal request path passes from handler to caller. Exercise success and timeout through that path. Review will check both callers.”
+- **Long work can stop at a proposed next step.** “Finish the whole task. Run the named checks and fix failures caused by the change. If blocked, finish everything independent and state the remaining blocker.”
+- **Helpers or tests can grow beyond the requested change.** “Reuse the existing helper. Add a test only if existing checks would miss a specific regression. Keep the surrounding contracts unchanged.”
+- **Working shorthand survives into reports.** “Write the result fresh for someone new to the work. State what passed on the normal path and what remains unchecked.”
 
-**Example:** “Fix missing invoice status in the API. Done means the handler and existing client agree for success and timeout; exercise both through the normal request path in tests. Review will check both callers. Edit and run targeted checks without asking; do not deploy. Keep going until both cases pass or a real blocker remains.”
+**Example:** “Fix missing invoice status. The handler and existing client must agree on success and timeout; exercise both through the normal request path. Edit and run targeted checks. Do not deploy.”
 
 ### When this model is the reader
 
-Lead with the outcome, exact commit, and the production path that passed or remains unchecked. In a follow-up, state the next action and the evidence it needs. Write a fresh handoff without working shorthand.
+Lead with the outcome, exact commit, and the normal path tested or still unchecked. Name the next action and what evidence it needs. Use full names rather than working shorthand.
 
 ## `openai-codex/gpt-6-luna`
 
-Guides read: Dec 23, 2026 · [GPT-6 Luna model](https://developers.openai.com/api/docs/models/gpt-6-luna) · [Model selection](https://learn.chatgpt.com/docs/model-selection) · [Subagent effort](https://learn.chatgpt.com/docs/agent-configuration/subagents)
-
 ### When this model does the work
 
-Use for one small repeatable edit or extraction, not judgment calls. Start at `low` for a tiny edit or extraction; start at `high` for a subagent with its own assignment. Give exact input, output format, one example, and an automatic check. Return only the requested format.
+- **An open-ended assignment needs a different model.** “Extract this one field from the named input. Keep the original order and leave judgment calls to the coordinator.”
+- **An unspecified format makes output hard to check.** “Return a JSON array only, for example `["e7"]`. Check that its count matches the input rows that meet the condition.”
 
-**Example:** “From `events.json`, return a JSON array of failed event IDs in file order, for example `["e7"]`. Compare the output count to the number of `failed` records. Return JSON only; make no edits.”
+**Example:** “From `events.json`, list failed event IDs in file order as a JSON array. `[{"id":"e7","status":"failed"}]` yields `["e7"]`. Match the count to failed rows. Return only the array.”
 
 ### When this model is the reader
 
-Send one bounded request with labeled input and the exact reply format. Give a small example rather than open-ended choices.
+Give one small request with labeled input, an example, and the exact reply format. Ask for a check with a definite pass or fail.
 
 ## `anthropic/claude-haiku-5-5`
 
-Guides read: Dec 23, 2026 · [Model](https://platform.claude.com/docs/en/models/haiku-5-5/overview) · [Effort](https://platform.claude.com/docs/en/build-with-claude/effort#recommended-effort-levels-for-claude-haiku-5-5)
-
 ### When this model does the work
 
-Use as a fallback for classification, extraction, and short tool tasks. Start at `medium`; at `low` it can skip a search or check in long prompts. Give one small input, label set, and count check; ask for no extra prose.
+- **Long prompts at low effort can lead to skipped searches or checks.** “Use only the named input. Process every row and verify that none were skipped.”
+- **Open-ended analysis is a poor fit for classification.** “Choose from these labels using the stated column. Return one label per row; flag an unknown value instead of inventing a category.”
 
-**Example:** “Label each row in `jobs.csv` as `ready` or `blocked` from its status column. Return one label per row and verify the count.”
+**Example:** “In `jobs.csv`, use the status column to label each row `ready` or `blocked`. Return one label per row in order. Check that counts agree; flag any unexpected status.”
 
 ### When this model is the reader
 
-Give it the short extract and labels to check rather than a long history. Include a count or other quick check it can run before replying.
+Send the short extract and allowed labels, not the whole history. Name one count or other simple check to run before replying.
 
 ## `github-copilot/gpt-6-luna`
 
-Guides read: Dec 23, 2026 · [GitHub Copilot model availability and reasoning](https://docs.github.com/en/copilot/reference/ai-models/supported-models) · [GPT-6 Luna model](https://developers.openai.com/api/docs/models/gpt-6-luna)
-
 ### When this model does the work
 
-Use the [Luna brief, effort, and report format](#openai-codexgpt-6-luna) for mechanical fallback work. Check that the selected client supports the requested effort rather than assuming API settings transfer. This fallback does not replace a judgment-heavy review pass.
+- **Open-ended review is outside the mechanical fallback role.** “Perform only the named extraction. Flag anything requiring a judgment rather than deciding it.”
+- **Loose formatting makes the result hard to validate.** “Return one value per line and compare the line count against the input.”
 
-**Example:** “Extract the `id` field from each line of `events.jsonl` into a newline-delimited list. For `{"id":"e7"}`, return `e7`. Check that the line counts agree. Return only the list.”
+**Example:** “Extract `id` from each line of `events.jsonl`, one per line. `{"id":"e7"}` yields `e7`. Check that the counts agree. Return only the list.”
 
 ### When this model is the reader
 
-Give one exact input, one check, and a fixed reply format. Use an example rather than asking it to choose from open-ended options.
+Give one exact input, one automatic check, and a fixed reply format. Use an example rather than asking it to choose from open-ended options.

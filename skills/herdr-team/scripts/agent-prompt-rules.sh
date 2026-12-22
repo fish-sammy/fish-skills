@@ -29,18 +29,39 @@ def live_model(terminal)
     entry = JSON.parse(line)
     next unless entry['id'] && entry.key?('parentId')
     leaf = entry['id']
-    entries[leaf] = [entry['parentId'], entry['type'], entry['model'], entry['thinkingLevel']]
+    id = level = nil
+    case entry['type']
+    when 'model_change'
+      id = entry['model']
+    when 'thinking_level_change'
+      level = entry['thinkingLevel']
+    when 'message'
+      message = entry['message']
+      if message && message['role'] == 'assistant'
+        provider, model = message.values_at('provider', 'model')
+        id = "#{provider}/#{model}" if provider && model
+        effort = message.dig('requestControls', 'effort')
+        level = effort['tail'] || effort['topLevel'] if effort.is_a?(Hash)
+      end
+    end
+    entries[leaf] = [entry['parentId'], id, level]
   end
 
   model = effort = nil
   while leaf
-    parent, type, id, level = entries.delete(leaf) || break
-    model ||= id if type == 'model_change'
-    effort ||= level if type == 'thinking_level_change'
+    parent, id, level = entries.delete(leaf) || break
+    if id
+      # An older model's effort does not establish the new model's effort.
+      if model && model != id
+        raise "cannot resolve effort for #{model}: next older model evidence names #{id}"
+      end
+      model ||= id
+    end
+    effort ||= level
     break if model && effort
     leaf = parent
   end
-  raise 'session log has no model or effort event on its latest branch' unless model && effort
+  raise 'cannot resolve both model and effort from the latest session branch' unless model && effort
   [model, effort]
 end
 
