@@ -20,44 +20,41 @@ This skill replaces the `omp-sessions` skill: no bridge, job IDs, Collab links o
 
 On the first coordinator turn after launch or resume, apply the quiet transcript profile to this session before dispatching work: `display.toolActivity = "hidden"`, `display.showTokenUsage = false`, `display.advisorCollapsedLines = 1`, and `hideThinkingBlock = true`. Write only differing values through their individual `cfg://` keys. This caps collapsed Advisor previews; it does not disable Advisor, hide errors or decisions, or change other sessions. Keep settings session-local. Report only a setting that could not be applied.
 
+Before dispatching, run `bash scripts/check-model-guides.sh` from the skill directory (requires Ruby with YAML support). Research any missing ID before assigning work to that model. Re-run the check when adding or changing a model, even if the coordinator has not restarted.
+
 ## Model per role
 
-Opus and Fable carry most of the spend. Match the model to the work:
+| Work | Model | Effort |
+| --- | --- | --- |
+| Coordinator | `anthropic/claude-opus-5-6` | `medium` |
+| Ordinary implementation | `openai-codex/gpt-6.2-sol` | `medium` |
+| Cross-system implementation, long work with testing, hard debugging | `openai-codex/gpt-6.2-sol` | `high`; `xhigh` when several causes interact |
+| Security-adjacent fixes | `anthropic/claude-opus-5-6` | `medium`; `high` for hard fixes |
+| Hardest long unattended work when higher-effort Opus misses the acceptance bar | `anthropic/claude-fable-5-2` | `high` |
+| High-risk audits (fund movement, signatures, security fixes, first contract or protocol audit) | `anthropic/claude-opus-5-6` and `openai-codex/gpt-6.3-astra` | `high` |
+| CI, workflows, config, release plumbing, routine audit deltas | `anthropic/claude-sonnet-5-6` or `anthropic/claude-opus-5-6`, plus `openai-codex/gpt-6.2-sol` or `openai-codex/gpt-6.3-astra` | `medium` |
+| Other low-risk production reviews | `openai-codex/gpt-6.3-astra` | `medium` |
+| PM work, watchers, status probes | `openai-codex/gpt-6.2-sol` | `medium` |
+| Tiny mechanical edits, field extraction; independently delegated narrow tasks | `openai-codex/gpt-6-luna` | `low` for tiny edits or extraction; `high` for a subagent with its own assignment |
 
-Codex quota is mostly unused, while Claude runs near its weekly limit. Default to Codex wherever it fits; keep Claude for what Codex can't or won't do.
-
-| Work | Model |
-| --- | --- |
-| Coordinator (me) | `anthropic/claude-opus-5-6` |
-| Implementer: ordinary features, refactors, CI/tooling, non-security bug fixes | `openai-codex/gpt-6.2-sol` |
-| Implementer: security-adjacent fixes (vulnerabilities, audit findings), or hardest design/debugging | `anthropic/claude-opus-5-6`; `anthropic/claude-fable-5-2` for the hardest |
-| Reviewer: high-risk audits (fund-moving logic, signatures, security fixes, first audit of a contract or protocol change) | Claude pass on `anthropic/claude-fable-5-2` plus a Codex pass on `openai-codex/gpt-6.3-astra`, high effort |
-| Reviewer: CI and workflow changes, config, release plumbing, audit delta rounds | Claude pass on `anthropic/claude-sonnet-5-6` or `anthropic/claude-opus-5-6` plus a Codex pass on `openai-codex/gpt-6.2-sol` or `openai-codex/gpt-6.3-astra`, medium effort |
-| Reviewer: low-risk deltas, text/test-only checks | `openai-codex/gpt-6.3-astra` |
-| PM, Linear grooming, watchers, status probes | `openai-codex/gpt-6.2-sol`; `anthropic/claude-sonnet-5-6` if Codex is out of quota |
-| Mechanical edits, data collection | `openai-codex/gpt-6-luna` |
-
-- Set the model when starting a session (`--argv '["omp","--model","<id>"]'`), and switch an existing one before handing it work of a different class (see "Switching a stuck agent's model").
-- Security-adjacent work (vulnerability fixes, audits) goes to Anthropic models: Codex can refuse it with a cybersecurity policy stop.
+- Set effort explicitly at start and resume (`--model <id>:<effort>`); a short follow-up on `auto` can pick low for hard work. Verify the effective value in the session log (`thinking_level_change`). When the work class changes, set the new value once at a task boundary, using an explicit resume if necessary. Shift+Tab (`hc keys <t> shift+tab`) cycles effort; don't step through multiple levels during work. A top-level change can invalidate the prompt cache. Raise effort rather than adding “think harder.”
+- Use the table for each audit pass and name its model and effort in the brief. A delta that still touches fund movement, signatures, or a security fix stays high-risk. Reserve Fable for the hardest long unattended work. Trivial docs, comments, and test-only deltas get a coordinator diff check, not an audit.
 - **Backport audits:** a release-branch PR that is a clean cherry-pick of an audited main commit gets a quick check only: confirm the patch-id matches (`git patch-id`) and CI is green. An adapted backport gets its own audit of the adapted diff. Say which applies in the dispatch.
-- **Fable is the scarcest quota:** a reviewer holds `anthropic/claude-fable-5-2` only while it runs a high-risk audit; switch it to `openai-codex/gpt-6.3-astra` afterwards and back when the next one comes in. Audit round 2 onward (findings closed + regressions) runs Fable at medium effort only when the delta still touches fund-moving logic, signatures or a security fix; otherwise it follows the delta-round row of the table (Sonnet or Opus plus Sol or Astra, medium). Planning uses Opus, not Fable.
-- **Mixed-model doesn't mean top tier:** a two-vendor review needs one Claude pass and one Codex pass, not the most expensive model from each. Pick each pass's model by the risk of the change: Fable and Astra at high effort for fund-moving logic, signatures, security fixes and the first audit of a contract or protocol change; Opus or Sonnet plus Codex Sol or Astra at medium effort for CI and workflow changes, config, release plumbing and delta rounds. Name the model and effort of each pass in the audit prompt. (A docs-and-CI review once got Fable plus Astra by default.)
-- **Audit fan-out:** two-model audits (Claude + Codex) only for money, security, contract and workflow changes. Trivial deltas (docs, changelogs/STABILITY notes, PR text, comments, test-only additions with no production code) get no audit at all, single- or mixed-model: I verify the diff's file list and content myself. Other low-risk deltas (small production fixes outside those paths) get one Codex Astra pass. Every audit prompt names which applies.
 
 ### Upgrading to a new model version
 
-When a provider ships a new version of a model in the table (e.g. Opus/Sonnet 5.5 → 5.6):
-1. `omp models refresh <provider>`, then confirm the exact id appears in `omp models <provider>`.
-2. Smoke-test each new id: `omp --model <provider>/<id> -p "Reply with exactly: OK" --no-extensions`. Don't switch on a catalog entry alone.
-3. Back up `~/.omp/agent/config.yml` (`config.yml.bak-<YYYYMMDD>`), then rename the old id everywhere it appears: `modelRoles`, `task.agentModelOverrides`, `retry.fallbackChains`. Keep effort suffixes (`:high`, `:medium`). Touch only the upgraded family; leave Fable, Haiku and Codex roles alone unless they changed too.
-4. Same rename in this skill's model table, `~/.omp/agent/rules/review-roster.md`, and `~/.omp/agent/agents/*.md` if they pin ids. Find them with `rg -l 'old-id' ~/.omp/agent` (skip sessions/logs/backups).
-5. Mirror the skill edit through the skill-implementer session.
-6. Scope: omp config and skills only. Don't change `~/.claude/settings.json` or Codex config unless the user asks.
-7. Verify: `rg` shows no old ids left in those files, and `omp -p` on the new default answers.
-8. Tell the user: running herdr agents keep their old model until restarted or switched (see "Switching a stuck agent's model"); new sessions pick up the change.
-9. The coordinator session keeps the model catalog and active model it started with. Its task subagents inherit that old model, and `task` refuses the new ID ("No available model matches") until the coordinator restarts. Say so in the upgrade report and restart the coordinator before spawning more subagents.
+Follow this process for a new model as well as a version upgrade. Assign no work to it until its official guidance is read and its exact ID has a dated section with source links in the model guides.
+
+1. Read the vendor's announcement, what's-new page, migration guide, prompting guide, and effort guide for that exact model in full. Use vendor pages, not search summaries. Start at [Claude Docs](https://platform.claude.com/docs) (models, prompting, effort), [Anthropic News](https://www.anthropic.com/news), [OpenAI's latest-model guide](https://developers.openai.com/api/docs/guides/latest-model), and [OpenAI model selection](https://learn.chatgpt.com/docs/model-selection). Note any page the vendor does not publish; don't substitute a different model's guidance without labeling it.
+2. Run `omp models refresh <provider>` and confirm the exact ID in `omp models <provider>`. Smoke-test each new ID: `omp --model <provider>/<id>:<effort> -p "Reply with exactly: OK" --no-extensions`.
+3. Back up `~/.omp/agent/config.yml`. Update the upgraded family's pins and explicit effort in `modelRoles`, `task.agentModelOverrides`, `retry.fallbackChains`, the review roster, and any agent profiles that pin it. Scope is omp config and skills; ask before changing other clients.
+4. Update this table's effort column, [model guides](references/model-guides.md), and prompt text the vendor guide contradicts. Mirror through the skill-implementer session. Verify the old ID is absent from the changed pins and `omp -p` answers on the new default. An ID rename alone is not a finished upgrade.
+5. The coordinator retains its startup catalog and model: `task` may inherit the old model or reject the new ID with `No available model matches`. Restart the coordinator before spawning more subagents.
+6. Run `bash scripts/check-model-guides.sh` from the skill directory against the updated config and table. Research and document any missing ID before assigning work to that model. Report in a few bullets what changed, what passed, and which running sessions still need switching or restarting.
 
 ## Context and cache trimming
+
+Switch models at a task boundary with a written handoff: exact paths, decisions, evidence, checks (including dead ends), and next step. Reasoning may not transfer; see [model guides](references/model-guides.md#assignments-follow-ups-and-reports). For Astra, Sol, and Luna, trim or compact before requests reach 272,000 input tokens, where OpenAI API long-context rates apply to the whole request.
 
 Every turn re-reads the session's whole cached context, so a bloated idle agent costs on every message it gets. I decide when to trim; agents don't.
 
@@ -84,7 +81,7 @@ A busy owning agent, a full context or the user's unsent draft is not a reason t
 
 Park idle agents when the user asks to free memory; offer it when the machine is short of memory. Never park an agent that is working, has an unsent draft, or owns a live watch. Check watch ownership before running `zsh scripts/agent-session.sh park <terminal>` from the skill directory.
 
-Use `zsh scripts/agent-session.sh resume <terminal> <model> <prompt-file>` with the model suited to the task; the saved session may name an older one. Report the agent back on task only after the script prints `OK` with `omp working`. `OK` without a prompt file proves only that the agent is live. (A shell received a tagged chat message instead of a command, and the coordinator reported an unverified resume.) If the tab has no shell, start a new terminal with `omp --resume <session-file> --model <model>` and verify dispatch there.
+Use `zsh scripts/agent-session.sh resume <terminal> <model>:<effort> <prompt-file>`; the saved session may pin an older model. Report the agent back on task only after `OK` with `omp working`. `OK` without a prompt file proves only that it is live. If the tab has no shell, start a new terminal with `omp --resume <session-file> --model <model>:<effort>` and verify dispatch there.
 
 ## Project rules
 
@@ -92,7 +89,7 @@ Rules specific to one employer or project live in their own unpublished rules sk
 
 ## Topology
 
-- Herdr space = project (`<project>`, `coordinator`, ...). Each terminal in a space runs one omp session, usually `omp --resume --model @default` with `keep: true`.
+- Herdr space = project (`<project>`, `coordinator`, ...). Each agent terminal runs one omp session with an explicit model and effort and `keep: true`.
 - My address is `$HC_TERMINAL_ID` (for example `t16`). It is not a pane ID. It changes if my terminal is recreated.
 - A session's identity is its terminal title: `π <spinner> <emoji> <PROJECT>: <session-name>`, for example `ACME: acme-implementer`. Route by session name and role, never by a remembered terminal ID. Terminal IDs change across restarts.
 
@@ -121,21 +118,26 @@ When several sessions fit equally, ask the user. Never pick one silently. Use se
 
 1. Discover. Pick the exact session. Use `hc read <t> --lines 80` to see its recent context when needed. History reads of a `working` session return only the screen.
 1a. **Check for existing work before starting new work:** before dispatching a fix or a new PR, search open PRs in the target repo (`gh pr list --search "<file or symbol>"`, and the PRs touching the same files) and the linked tickets. If someone's PR already fixes it, don't open a duplicate; point at that PR instead. (A mypy fix PR was opened while an open PR already contained the same four-line fix.)
-2. Write the full prompt to a task file (see Task records). Include the request, repo, exact target (branch/SHA/PR URL), constraints, authorization, acceptance checks, and reporting instructions. **Handoff style** (from Anthropic's "Unhobbling agent harnesses"):
-   - **The goal and why.** State the goal, the reason behind it, and the completion criteria. Leave the approach to the agent.
-   - **Steps.** Prescribe steps only where their order or completeness matters (e.g. "plan first, wait for my go", "reverts must be byte-identical to base").
-   - **Rules.** Write them plainly, saying when each applies and why. No boosters: no ALL-CAPS NEVER/MUST/CRITICAL/STOP, no "be extra careful". Use the model's effort setting instead.
-   - **Resource signals.** Say whether to finish fast or be thorough, whether the user is AFK, and any real deadline or budget.
+2. Before writing the first brief or a longer message, run `bash scripts/agent-prompt-rules.sh <terminal>` from the skill directory, or use `--model <id>:<effort>` when starting or switching the agent. Follow the model section it prints and re-run it after any model change. A missing guide blocks assignment to that model until researched. Paste `bash scripts/agent-prompt-rules.sh --reader "$HC_TERMINAL_ID"` output into every brief so agents know how to write back to the coordinator. If the coordinator switches models, send the new reader lines to active agents. Agent-to-agent messages follow the same lookup. Write one assignment per task file in this order:
+   - **Goal and why.**
+   - **Done and proof.** Name the behavior or artifact, the checks to run, and which failures to fix before reporting. Prescribe steps only where order matters.
+   - **Context and paths.** Name the repo and exact branch, commit, or PR.
+   - **Scope and approvals.** Name what is out of scope, what may proceed without asking, and what needs approval. Prefer saying what to do; state each constraint's scope and reason. Write “ask before X” if approval is possible.
+   - **Reporting.** Include the report block below. Use short, complete sentences and state real deadlines without token budgets.
 
    The prompt must end with:
-   > Write your full result to `<task-dir>/result.md`. Then run `hc send <coordinator-address> "<session-name> done|blocked|failed: <task-dir>/result.md — <one-line summary>"`. Do the same when stuck or needing input. If the environment breaks (no model, GitHub or a network unreachable, a credential failing, a worktree or file vanishing, a tool failing silently), report it right away with `hc send <coordinator-address> "ENV: <what broke, where, evidence>"` and keep doing whatever work doesn't depend on it. Do not start new terminals or agents unless this task says so.
+   > Run the named acceptance checks and fix failures caused by your change. The steps listed as approved need no check-in; ask before taking a step listed as requiring approval. Answer messages from other agents and carry on. End your turn only when done or truly blocked; finish everything that doesn't depend on the blocker.
+   >
+   > Write `<task-dir>/result.md`. Start with `done`, `blocked`, `decision needed`, or `progress` and the exact commit (or `no commit`). Give each check and result, then list failures, assumptions, and unchecked work separately. Correct earlier claims if the evidence changed. For a decision, give options, your recommendation, and what you can still do.
+   >
+   > Send one line to the coordinator with the state, commit, and result path at a milestone, decision, material defect, or real blocker. Report environment failures promptly with evidence. Start new terminals or agents only if this brief authorizes it.
    Include the Rust cache rule below whenever an agent might compile Rust, including audits and build warmups. For any task that uses a worktree or scratch checkout, include the cleanup rule and require a cleanup receipt before reporting done.
    **Security fixes:** brief the fixed invariant, the defensive change and normal-path or boundary tests. Never ask for a reproduction, a PoC or a vulnerable-path test, and route the work to a Claude model. (A repro request in one brief hit a Codex cybersecurity policy stop and the ticket sat Blocked.) A test that the patched code refuses a bad input is a boundary test and is allowed; don't decline a reviewer's refusal-test request under this rule. (A reviewer's must-fix sat for a round because it was misread as a banned trigger.)
    **Release order:** a consumer update (SDK, client) opens only after every upstream release it depends on has shipped. Never propose opening it earlier, even to unblock a reviewer.
    **Release class:** a fix that targets a release branch is a patch release by definition. Never ask the user whether it is a patch or breaking; state it and move on. (One such question went to the user on a release-branch fix.) Before 1.0, a minor bump may carry a breaking change as long as the release notes say so; don't treat a pre-1.0 break as a blocker or ask about it.
    **Repo templates:** start each brief from `~/.local/share/herdr-team/templates/<repo>.md` when it exists; it carries the repo's visibility rules, PR-text rules, branch naming and release-branch layout. Create or fix the template whenever a brief gets a repo rule wrong. (A brief for a public repo told the agent to put a ticket ID in the PR body.)
    **PR targets:** whenever the user names branches for a fix, echo the full PR matrix (ticket → base branches) back in the dispatch reply, so a misread surfaces before work starts. (One "release branch instead" was misread as "no main PR".)
-   **Model check:** read the agent's status-bar model (`hc read <t> --lines 3`) before every dispatch; if it fell back to a model wrong for the work (see Model per role), switch it first. If the right provider is low on quota (`omp usage`), use the best available model instead and say so in the dispatch line; for security work, wait or ask the user rather than send it to Codex.
+   **Dispatch check:** if the current model or effort does not fit the work, correct it before dispatch. Disclose any approved model substitution.
 3. Send a one-line pointer, only when the session is not working:
    ```sh
    hc send --if idle <t> "Task from coordinator: read and execute <task-dir>/prompt.md"
@@ -292,7 +294,7 @@ I am the coordinator: I don't implement, review or investigate myself; I route w
 2. Open it in the project's space, without stealing focus:
    ```sh
    herdr-app ls   # space IDs
-   herdr-app do tab.new --space <space-id> --name <role> --folder <repo> --argv '["omp","--model","@default"]' --task "<first task or pointer>" --focus false
+   herdr-app do tab.new --space <space-id> --name <role> --folder <repo> --argv '["omp","--model","<id>:<effort>"]' --task "<first task or pointer>" --focus false
    ```
    Put the first task in `--task`; a send to a booting agent can be dropped.
 3. `hc keep <t>` so Herdr recovers it. An agent can't rename its own omp session: its title is auto-generated from the first task, e.g. "🧩 CLI: Add a dry-run flag to the importer". So identity comes from the Herdr tab name set with `--name` (shown in discovery's `where` column as `<space> / <tab>`, e.g. `acme / acme-implementer-2`) plus the pid recorded in the task record. Route new sessions by tab name, not title. The user can rename the session title themselves if they want.
@@ -309,7 +311,7 @@ I am the coordinator: I don't implement, review or investigate myself; I route w
 - **Before closing:** never a `working` session; check its worktrees for uncommitted or unpushed work (`git status --porcelain`, `git rev-list @{u}..HEAD`); write a handoff line in the task record naming the new owner, result files and worktrees.
 - **How:** `herdr-app do tab.close --id <tab-id> --confirmed true` (tab IDs from `herdr-app ls`). Apply the disk-cleanup rules above to every task-owned worktree; record any checkout retained for the new owner.
 - **Park, don't forget:** add each closed session to `~/.local/share/herdr-team/parked-sessions.md` (space, tab name, session id, context). Find the id by title: `head -c 4000 ~/.omp/agent/sessions/<cwd-dir>/*.jsonl | grep '"title"'`.
-- **Need more capacity later? Resume a parked session before creating a new one.** Prefer the one whose context matches the task (same PR/ticket), then the most recent. Reopen it in its space with `--argv '["omp","--resume","<session-id>","--model","@default"]'` and its old tab name, then `hc keep`. Remove it from the parked list. Create a brand-new session only when no parked one fits.
+- **Need more capacity later? Resume a parked session before creating a new one.** Prefer matching task context, then recency. Follow “Parking and resuming agents,” keep the resumed terminal with `hc keep`, and clear its parked record after verifying the resume.
 - Report trims, handoffs and resumes in the next status to the user.
 
 Never `hc server stop|restart`, never restart Herdr, never kill or interrupt the user's sessions without explicit authorization. `hc interrupt <t>` stops a turn; use it only when the user authorizes it.
@@ -331,9 +333,8 @@ Never `hc server stop|restart`, never restart Herdr, never kill or interrupt the
 - **Post inline comments wherever the diff can anchor them.** Put each distinct actionable finding on the closest relevant changed line. Add a GitHub suggestion when an exact, feasible fix was verified under the review policy. Use the review body for cross-cutting findings or findings outside the diff. Don't duplicate existing threads or disclose sensitive details.
 - **Independent audit before "ready".**
   - **Logic and money paths** (logic, workflows, validation, security) get an exact-SHA audit by one reviewer session independent of the implementer. Run it at the head the implementer proposes to mark ready, not after every fix commit. Fix commits made in response to an audit get one delta audit of the findings plus any regressions.
-  - **Models.** Distinct Claude and Codex passes are required for high-risk PRs: money, security, contracts, workflows and cross-service behaviour. For small or low-risk deltas, the reviewer chooses its own model use and states it in the receipt.
+  - **Models.** Use distinct Claude and Codex passes for high-risk and workflow audits. Select models and effort from the table; name the models that actually ran in the receipt.
   - **What counts.** An implementer self-check does not count. Route valid findings back to the same implementer before project re-review.
-  - **Why.** These audits caught real defects on three PRs. Intermediate reviews of every step mostly add cost.
   - **Exception: minor, safe fixes need no re-audit.** Examples: comment, doc or PR-body wording, copyable doc examples, test-assertion tightening. The coordinator then verifies the delta itself: reads the diff on the exact head, confirms it matches the request and touches nothing riskier, and confirms CI passes on that head. Anything touching logic, workflows, validation, security, or money paths still gets the audit. When unsure, audit.
 - **Keep the implementer useful during the audit:** it may prepare read-only work. It may create or reuse a worktree pinned to the audited SHA and inspect code and tests. It may run a bounded compile-only warmup, such as `cargo check`. Check load first and avoid builds that compete with reviewers. If resources are tight, skip the warmup and report why.
 - **No blocking on CI:** watch CI as a background job, never a foreground `sleep`/`until` loop. Keep working meanwhile. Thread replies cite the commit and go out right after the push, without waiting for CI. An implementer once lost about 25 minutes in a sleep loop. When a long task is quiet for 30+ minutes, I read its screen for sleep loops or stalls rather than waiting.
@@ -363,8 +364,8 @@ Never `hc server stop|restart`, never restart Herdr, never kill or interrupt the
 - **Repo settings stay minimal:** before proposing a new ruleset, environment or policy, read the existing ones in full (rules, include patterns, `bypass_actors`, environment secrets and reviewers) and extend one of them. A new settings object needs a reason that still holds after that read; an audit finding or an agent's suggestion is not one by itself. Propose the smallest change once, with what it protects; never create, delete and recreate settings across a conversation.
 - **Agent reports to the coordinator are one or two lines:** every `hc send` lands in the terminal the user reads. Every brief says: report the verdict or state, the head and a file path; put lists, before/after text, tables and findings in a file in the task dir. Never ask an agent to "send me" a list or a diff; ask it to write the file. A long incoming report is the coordinator's fault for asking.
 - **Closing a PR means removing all of it:** when a PR is closed as superseded, in the same step delete its remote branch, its worktree and its local branch. If one commit is still wanted, move it first, then delete. Never leave a closed PR's branch "in case". Sweep worktrees whenever a PR merges or closes, not when the user asks.
-- **Switching a stuck agent's model:** `hc send` pastes text wrapped in an `<hc>` tag, so slash commands sent that way arrive as chat. Type them with keys: `hc keys <t> / m o d e l space <one key per character of the model id>`, read the picker with `hc read`, then `hc keys <t> enter`. A lead that shows "Fallback succeeded on openai-codex/..." after an Anthropic rate block will be refused by Codex on security audits: switch it to `anthropic/claude-fable-5-2` and move the audit to another reviewer of the same team.
-- **Routine steps are never questions for the user:** every PR gets an audit; an audited, green PR gets marked ready; an obvious gap found by an audit gets fixed in the PR it belongs to; a reviewer waiting for a one-line confirmation gets it. Do them and report in one line. Ask the user only for design, policy, scope and destructive actions, and ask once.
+- **Switching a stuck agent's model:** `hc send` wraps text in an `<hc>` tag, so slash commands arrive as chat. Type `hc keys <t> / m o d e l space <one key per character of the model id>`, read the picker with `hc read`, then `hc keys <t> enter`. Verify the resulting model and effort. A quota or availability fallback is not a safety stop; never switch providers to bypass a safety stop.
+- **Routine steps are never questions for the user:** run the applicable review gate, mark green and cleared PRs ready, dispatch fixes for valid findings, and answer reviewers promptly. Ask once for design, policy, scope, or destructive actions that need approval.
 - **Fix what the user names:** asked to fix a setting, fix the setting. Never substitute a code change (a new workflow, a gate job) without asking first, and never leave a blocking setting in place while waiting for one. If the setting alone can't do all they asked, do what it can and say the limit in one line.
 - **Skill-repo work goes to an agent:** edits to the published skills and commits to their repo are delegated to a `fish-skill-implementer` session (start one if none exists), like any other repo work. The coordinator writes the brief and verifies the leak check and parity; it doesn't edit or commit the skills itself.
 - **Published skills stay public-safe:** the repo `fish-sammy/fish-skills` is public. fish-review, fish-code (`~/.omp/agent/skills/`) and this skill (`~/.omp/agent/managed-skills/herdr-team/`) stay byte-identical with its `skills/` copies: commit any local change there in the same turn (conventional-commit message, push to main) and confirm with `diff -r`, including `references/`. Before every commit, run the private-content grep from the project's rules skill on the three skills (employer, project and repo names, PR and ticket IDs, coworker names, channels, spend, specific vulnerabilities, absolute local paths, attribution and date stamps), and don't commit until it is clean. Employer-specific detail goes in the unpublished project rules skill instead. When an incident or audit shows a gap, add the rule with a generic incident note and tell the user which rule changed.
