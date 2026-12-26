@@ -24,7 +24,9 @@ Before dispatching, run `bash scripts/check-model-guides.sh` from the skill dire
 
 ## Agent kinds
 
-Every team session has one kind. The kind decides which skills it lists, which tool servers it loads and which optional plugins it runs, so a session doesn't pay for skills it never uses.
+**Scope:** give a kind only to sessions I manage, or to a session the user names. The user's own sessions have no kind and keep every skill, plugin and server. Never hide skills or switch plugins off in the global omp settings; do it only in the kind files.
+
+Every managed session has one kind. The kind decides which skills it lists, which tool servers it loads and which optional plugins it runs, so a session doesn't pay for skills it never uses.
 
 | Kind | Work |
 | --- | --- |
@@ -38,7 +40,7 @@ Every team session has one kind. The kind decides which skills it lists, which t
 - The real names live in one local file, `~/.local/share/herdr-team/skill-map.yml`. **Never commit it or copy names from it into this skill.** When this skill mentions a category, look the name up there.
 - `scripts/kind-config.sh` builds `~/.local/share/herdr-team/kinds/<kind>.yml` from both files. Start a session with `omp --config ~/.local/share/herdr-team/kinds/<kind>.yml`. Never edit the built files.
 - A skill outside the kind is hidden from the list, not removed: `skill://<name>` still opens it. If a task needs one, name it in the brief. If that happens twice, add its category to the kind.
-- Subagents get their parent's kind. A session that fits no kind (personal, mixed work) starts without `--config`.
+- Subagents get their parent's kind. A session without a kind starts without `--config`.
 - `/clear` and `/restart` keep the kind. A manual `omp --resume` drops it unless `--config` is passed again. After a crash the tab can come back as a plain shell: resume there with `--config`.
 - Settings are live: editing a kind file or the global omp settings changes running sessions on their next turn. Don't do it while a session is measuring something.
 
