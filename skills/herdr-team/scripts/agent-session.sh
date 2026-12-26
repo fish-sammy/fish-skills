@@ -1,11 +1,13 @@
 #!/bin/zsh
 # Park idle omp agents to free memory, and bring them back in the same tab.
 #   agent-session.sh park <terminal>...
-#   agent-session.sh resume <terminal> <model> [task prompt file]
+#   agent-session.sh resume <terminal> <kind|none> <model> [task prompt file]
 # park refuses a working agent and one with unsent text in its input box.
 # resume exits 0 only when omp is live, and working on the task when one is given.
+# <kind> picks the skill set from kinds/<kind>.yml (built by kind-config.sh); none = the general list.
 set -u
 M=~/.local/share/herdr-team/parked-agents.tsv
+K=~/.local/share/herdr-team/kinds
 state() { hc get "$1" --json | jq -r '[.foreground.name // "none", .status.state // "none"] | join(" ")'; }
 
 park() {
@@ -35,13 +37,19 @@ park() {
 }
 
 resume() {
-  local t=$1 model=${2:-} task=${3:-} file s r
+  local t=$1 kind=$2 model=$3 task=${4:-} file s r
+  local -a config=() run
   file=$(awk -F'\t' -v t="$t" '$1==t {print $5}' "$M" | tail -1)
   [ -n "$model" ] && [ -s "$file" ] || { echo "FAILED $t: need a model and a saved session in $M"; return 1; }
   [ -z "$task" ] || [ -s "$task" ] || { echo "FAILED $t: no task file $task"; return 1; }
+  if [ "$kind" != none ]; then
+    [ -s "$K/$kind.yml" ] || { echo "FAILED $t: no kind file $K/$kind.yml"; return 1; }
+    config=(--config "$K/$kind.yml")
+  fi
   [ "$(hc get "$t" --json | jq -r .foreground.name)" = zsh ] || { echo "FAILED $t: no shell in the tab ($(state "$t")); start it in a new one"; return 1; }
+  run=(omp --resume "$file" "${config[@]}" --model "$model")
   s=$(mktemp /tmp/ra-XXXXXXXX) || return 1
-  if ! { printf '#!/bin/zsh\nexec omp --resume %q --model %q\n' "$file" "$model" > "$s" && chmod +x "$s"; }; then
+  if ! { print -r -- $'#!/bin/zsh\nexec' "${(@q)run}" > "$s" && chmod +x "$s"; }; then
     rm -f -- "$s"
     return 1
   fi
@@ -64,6 +72,6 @@ resume() {
 
 case "${1:-}" in
   park) shift; [ $# -gt 0 ] || exit 2; rc=0; for t in "$@"; do park "$t" || rc=1; done; exit $rc;;
-  resume) shift; [ $# -ge 2 ] || exit 2; resume "$@";;
-  *) sed -n '2,6p' "$0"; exit 2;;
+  resume) shift; [ $# -ge 3 ] || exit 2; resume "$@";;
+  *) sed -n '2,7p' "$0"; exit 2;;
 esac

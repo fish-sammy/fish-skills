@@ -1,0 +1,22 @@
+# Skill, server and plugin categories each kind of agent needs.
+# The real names behind a category live in the local skill map; see "Agent kinds" in SKILL.md.
+coordinator:
+  skills: [team rules, observation log, coordination, agent briefs, visual explanations, stacked changes, skill search]
+  servers: [issue tracker, team chat]
+  plugins: []
+pm:
+  skills: [team rules, design and planning, interface design, recovery design, research and documents, agent briefs, visual explanations]
+  servers: [issue tracker, team wiki, team chat]
+  plugins: []
+implementer:
+  skills: [team rules, implementation, debugging, verification, language and platform guides, interface design, recovery design, pull requests, stacked changes, deployment config, test failure triage]
+  servers: [issue tracker, security scanner, platform docs]
+  plugins: [small-change mode]
+reviewer:
+  skills: [team rules, code review, security audit, architecture review, verification, language and platform guides, recovery design, stacked changes, deployment config, deployed state]
+  servers: [issue tracker, security scanner, team chat, platform docs]
+  plugins: []
+on-call:
+  skills: [team rules, debugging, incident triage, production signals, balance checks, repair runbooks, deployed state, test failure triage]
+  servers: [metrics and logs, team chat, issue tracker, company knowledge]
+  plugins: []

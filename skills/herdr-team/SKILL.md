@@ -14,13 +14,51 @@ Read `hc --skill` once per session before the first operation. Read `herdr-app -
 
 For window work (layouts, keys, mods, panels, look, `programs.json`), read `~/.config/herdr-app/AGENTS.md`, plus `AGENTS.local.md` beside it if present. The app rewrites `AGENTS.md` and the `.d.ts` files on every start: never edit or copy them; put lasting notes about the user's setup in `AGENTS.local.md`. Check `<name>.error` after every edit. Coordination does not need that file; the facts it needs are in "Herdr model" below.
 
-This skill replaces any older session bridge: no job IDs, Collab links or `--mode rpc` launches. The user's team rules skill still governs collaboration policy. Read it, plus its design and review references when those branches apply. Wherever it points to an older bridge, use this skill; the coordination contract below supersedes its coordination notes.
+This skill replaces any older session bridge: no job IDs, Collab links or `--mode rpc` launches. The user's team rules skill (category `team rules` in the [local skill map](#agent-kinds)) still governs collaboration policy. Read it, plus its design and review references when those branches apply. Wherever it points to an older bridge, use this skill; the coordination contract below supersedes its coordination notes.
 
 ## Coordinator startup
 
 On the first coordinator turn after launch or resume, apply the quiet transcript profile to this session before dispatching work: `display.toolActivity = "hidden"`, `display.showTokenUsage = false`, `display.advisorCollapsedLines = 1`, and `hideThinkingBlock = true`. Write only differing values through their individual `cfg://` keys. This caps collapsed Advisor previews; it does not disable Advisor, hide errors or decisions, or change other sessions. Keep settings session-local. Report only a setting that could not be applied.
 
 Before dispatching, run `bash scripts/check-model-guides.sh` from the skill directory (requires Ruby with YAML support). It checks both guidance and source records. Research any missing ID before assigning work to that model. Re-run it after any addition or upgrade, even if the coordinator has not restarted.
+
+## Agent kinds
+
+Every team session has one kind. The kind decides which skills it lists, which tool servers it loads and which optional plugins it runs, so a session doesn't pay for skills it never uses.
+
+| Kind | Work |
+| --- | --- |
+| coordinator | Routes work, checks results, reports to the user |
+| pm | Design work (specs, plans, design decisions) and the issue tracker |
+| implementer | Code, fixes, PRs, joint tests, deploys of its own project |
+| reviewer | PR reviews, audits, read-only investigations |
+| on-call | Pages, incidents, production signals |
+
+- [agent-kinds.yml](references/agent-kinds.yml) lists the categories each kind needs, such as code review, planning or incident triage. It never names a real skill.
+- The real names live in one local file, `~/.local/share/herdr-team/skill-map.yml`. **Never commit it or copy names from it into this skill.** When this skill mentions a category, look the name up there.
+- `scripts/kind-config.sh` builds `~/.local/share/herdr-team/kinds/<kind>.yml` from both files. Start a session with `omp --config ~/.local/share/herdr-team/kinds/<kind>.yml`. Never edit the built files.
+- A skill outside the kind is hidden from the list, not removed: `skill://<name>` still opens it. If a task needs one, name it in the brief. If that happens twice, add its category to the kind.
+- Subagents get their parent's kind. A session that fits no kind (personal, mixed work) starts without `--config`.
+- `/clear` and `/restart` keep the kind. A manual `omp --resume` drops it unless `--config` is passed again. After a crash the tab can come back as a plain shell: resume there with `--config`.
+- Settings are live: editing a kind file or the global omp settings changes running sessions on their next turn. Don't do it while a session is measuring something.
+
+**First setup.** Create the local map with your own names, one line for every category in `agent-kinds.yml`:
+
+```yaml
+skills:
+  code review: [<your review skill>]
+  debugging: [<your debugging skill>]
+servers:
+  issue tracker: [<your MCP server>]
+plugins:
+  small-change mode: ["extension-module:<name>"]  # [] if you have none
+unassigned:
+  by name only: [<skills no kind should list>]
+```
+
+Use `[]` for a category you have no skill for. Then run `scripts/kind-config.sh`. It fails on a missing category and prints `NOT PLACED` for any installed skill missing from the map. Run it from the folder where the team works, so that project skills are counted.
+
+**New skill.** Whenever a skill is installed, in the same turn: propose to the user which kinds should list it, or none; after the answer, record it in the local map under a category, or under `unassigned`; run `scripts/kind-config.sh` until it prints nothing. An unplaced skill stays hidden from every kind. Running sessions of those kinds pick up the change on their next turn.
 
 ## Model per role
 
@@ -87,7 +125,7 @@ A busy owning agent, a full context or the user's unsent draft is not a reason t
 
 Park idle agents when the user asks to free memory; offer it when the machine is short of memory. Never park an agent that is working, has an unsent draft, or owns a live watch. Check watch ownership before running `zsh scripts/agent-session.sh park <terminal>` from the skill directory.
 
-Use `zsh scripts/agent-session.sh resume <terminal> <model>:<effort> <prompt-file>`; the saved session may pin an older model. Report the agent back on task only after `OK` with `omp working`. `OK` without a prompt file proves only that it is live. If the tab has no shell, start a new terminal with `omp --resume <session-file> --model <model>:<effort>` and verify dispatch there.
+Use `zsh scripts/agent-session.sh resume <terminal> <kind> <model>:<effort> <prompt-file>`, with `none` for a session without a kind; the saved session may pin an older model. Report the agent back on task only after `OK` with `omp working`. `OK` without a prompt file proves only that it is live. If the tab has no shell, start a new terminal with `omp --resume <session-file> --config ~/.local/share/herdr-team/kinds/<kind>.yml --model <model>:<effort>` and verify dispatch there.
 
 ## Project rules
 
@@ -95,7 +133,7 @@ Rules specific to one employer or project live in their own unpublished rules sk
 
 ## Topology
 
-- Herdr space = project (`<project>`, `coordinator`, ...). Each agent terminal runs one omp session with an explicit model and effort and `keep: true`.
+- Herdr space = project (`<project>`, `coordinator`, ...). Each agent terminal runs one omp session with an explicit kind, model and effort and `keep: true`.
 - My address is `$HC_TERMINAL_ID` (for example `t16`). It is not a pane ID. It changes if my terminal is recreated.
 - A session's identity is its terminal title: `π <spinner> <emoji> <PROJECT>: <session-name>`, for example `ACME: acme-implementer`. Route by session name and role, never by a remembered terminal ID. Terminal IDs change across restarts.
 
@@ -113,7 +151,7 @@ Roles (discovery hints only; verify live):
 
 | Role | Responsibility |
 | --- | --- |
-| `<project>-pm` | Plans and edits Linear tickets; checks drafts against linked tickets when assigned |
+| `<project>-pm` | Designs and plans; proposes Linear changes and writes them after the user's OK; checks drafts against linked tickets when assigned |
 | `<project>-implementer` | Investigation and implementation for the assigned change |
 | `<project>-reviewer` | Independent review and model-bearing audits |
 | coordinator (me) | Scope, authorization, dispatch, status, independent verification, delivery to the user |
@@ -202,7 +240,7 @@ The user sometimes says **pause** (taking the laptop out, restarting the machine
 **On "resume":**
 1. Read `pause/README.md`, `decision.mjs list`, and every `pause/<t>.md`. Restore the ledger from `pause/active-assignments.txt`.
 2. Re-check external state first: PR heads, CI results, new review comments since the pause; note anything that changed.
-3. `hc ls`: a missing session means the machine restarted. Recreate it per **New sessions**, same cwd and role, and start it with its handoff file.
+3. `hc ls`: a missing session means the machine restarted. Recreate it per **New sessions**, same cwd, role and kind, and start it with its handoff file.
 4. Send each agent: "Resume from `pause/<t>.md`," plus anything that changed while paused. Re-acquire leases one owner at a time.
 5. Confirm each flips to `working`, restart `stall-watch`, then report to the user in the usual short format.
 
@@ -277,7 +315,7 @@ Read existing records before recovery or follow-up. A new head SHA or new feedba
 - A space's or tab's status is its most urgent agent: blocked > done > working > idle.
 - A terminal with labels `herdr.space=<id>` and `herdr.tab=<id>` shows in that tab, even one I start: `hc run --bg --keep --no-parent --label herdr.space=<id> --label herdr.tab=<id> --cwd <repo> -- omp`. **Team agents need `--no-parent`:** without it the terminal becomes the coordinator's sub-agent, shows under the coordinator in the sidebar, and dies when the coordinator's program ends. Without the labels it stays hidden (fine for background helpers). IDs come from `herdr-app ls`.
 - Terminals I start with `hc run` become my sub-agents: Herdr shows them under my tab in the sidebar without a pane; `terminal.keep` gives one a pane.
-- Closing a pane ends its terminal. A lost terminal (core crash, reboot, logout) with `keep` comes back at the same address: per `hc --skill`, with the program's OSC 7577 resume command if it reported one (unverified whether omp does), else a shell in its last folder, where omp must be resumed by hand (`omp --resume`). An exited or killed terminal is not restarted.
+- Closing a pane ends its terminal. A lost terminal (core crash, reboot, logout) with `keep` comes back at the same address: per `hc --skill`, with the program's OSC 7577 resume command if it reported one (omp does, `--config` included), else a shell in its last folder, where omp must be resumed by hand (`omp --resume`, with the kind's `--config`). An exited or killed terminal is not restarted.
 
 ## Disk cleanup
 
@@ -300,11 +338,11 @@ I am the coordinator: I don't implement, review or investigate myself; I route w
 2. Open it in the project's space, without stealing focus:
    ```sh
    herdr-app ls   # space IDs
-   herdr-app do tab.new --space <space-id> --name <role> --folder <repo> --argv '["omp","--model","<id>:<effort>"]' --task "<first task or pointer>" --focus false
+   herdr-app do tab.new --space <space-id> --name <role> --folder <repo> --argv '["omp","--config","~/.local/share/herdr-team/kinds/<kind>.yml","--model","<id>:<effort>"]' --task "<first task or pointer>" --focus false
    ```
    Put the first task in `--task`; a send to a booting agent can be dropped.
 3. `hc keep <t>` so Herdr recovers it. An agent can't rename its own omp session: its title is auto-generated from the first task, e.g. "🧩 CLI: Add a dry-run flag to the importer". So identity comes from the Herdr tab name set with `--name` (shown in discovery's `where` column as `<space> / <tab>`, e.g. `acme / acme-implementer-2`) plus the pid recorded in the task record. Route new sessions by tab name, not title. The user can rename the session title themselves if they want.
-4. Record the address, role and resource snapshot, and add a line to the created-by ledger `~/.local/share/herdr-team/created-sessions.md`: date, space, tab name, tab id, terminal, pid, session id once known, task dir, "created by coordinator".
+4. Record the address, role, kind and resource snapshot, and add a line to the created-by ledger `~/.local/share/herdr-team/created-sessions.md`: date, space, tab name, tab id, terminal, pid, session id once known, task dir, "created by coordinator".
 
 ### Trimming and reusing sessions
 
@@ -316,7 +354,7 @@ I am the coordinator: I don't implement, review or investigate myself; I route w
 - **Trim an extra as soon as it's `done`/`idle`** with no fix round pending on work it owns. Review-fix rounds later go to the base session for that role, with the task record, `result.md` and the kept worktree.
 - **Before closing:** never a `working` session; check its worktrees for uncommitted or unpushed work (`git status --porcelain`, `git rev-list @{u}..HEAD`); write a handoff line in the task record naming the new owner, result files and worktrees.
 - **How:** `herdr-app do tab.close --id <tab-id> --confirmed true` (tab IDs from `herdr-app ls`). Apply the disk-cleanup rules above to every task-owned worktree; record any checkout retained for the new owner.
-- **Park, don't forget:** add each closed session to `~/.local/share/herdr-team/parked-sessions.md` (space, tab name, session id, context). Find the id by title: `head -c 4000 ~/.omp/agent/sessions/<cwd-dir>/*.jsonl | grep '"title"'`.
+- **Park, don't forget:** add each closed session to `~/.local/share/herdr-team/parked-sessions.md` (space, tab name, kind, session id, context). Find the id by title: `head -c 4000 ~/.omp/agent/sessions/<cwd-dir>/*.jsonl | grep '"title"'`.
 - **Need more capacity later? Resume a parked session before creating a new one.** Prefer matching task context, then recency. Follow “Parking and resuming agents.” If reopening the terminal, use its original space and tab name. Keep it with `hc keep` and clear its parked record after verifying the resume.
 - Report trims, handoffs and resumes in the next status to the user.
 
@@ -327,11 +365,12 @@ Never `hc server stop|restart`, never restart Herdr, never kill or interrupt the
 - **Keep local checks narrow.** Before pushing, read what the pre-push hook runs and cap test workers. Never run wide local test suites or retry a heavy hook in a loop; let CI run the full suite. Skip a hook only with the user's approval. (A hook started ten workers and databases, making the laptop unusable.)
 
 - **Probes are allowed:** status probes to any session ("what are you working on?") are permitted. Read the screen first (`hc read`); probe only when the screen does not answer the question. The draft check and the never-steer-a-working-session rule still apply.
-- **Code quality skills:** every implementer handoff requires `skill://fish-code` before code changes, plus the language guide for Rust, and a report of what each skill changed. Every review handoff (PR review, re-review, and self-audit) explicitly requires the lead and each model pass to read and apply `skill://fish-review` and its review decisions before reviewing; also use the language guide for Rust. Have the lead confirm skill use in the receipt. Report quality defects as findings, not nits. Standing bans: stringly-typed labels, outcomes and reasons (use enums with an exhaustive `label()`, converting to a string only at the boundary), duplicated vocabularies that can drift, index-based mappings, and needless per-iteration allocation.
+- **Code quality skills:** every implementer handoff requires `skill://fish-code` before code changes, plus the language guide for the code's language, and a report of what each skill changed. Every review handoff (PR review, re-review, and self-audit) explicitly requires the lead and each model pass to read and apply `skill://fish-review` and its review decisions before reviewing, plus the language guide. Have the lead confirm skill use in the receipt. Report quality defects as findings, not nits. Standing bans: stringly-typed labels, outcomes and reasons (use enums with an exhaustive `label()`, converting to a string only at the boundary), duplicated vocabularies that can drift, index-based mappings, and needless per-iteration allocation.
 - **Branch names:** never a personal prefix such as `sammy/…`. Use the conventional-commit type as the prefix, matching the PR title's type: `feat/`, `fix/`, `chore/`, `docs/`, `refactor/`, `test/`, `ci/`, `perf/`, then a short kebab slug with **no ticket number**, e.g. `fix/main-tag-race`, `feat/deposit-minimum`. Every handoff that creates a branch states the exact branch name. Keep version numbers out of branch names (`feat/swap-execution`, not `feat/swap-v0-3-0`): a version bump makes the name stale. Don't rename an open PR's branch: renaming it on GitHub deletes the old head ref and closes the PR, so the work has to move to a new PR and loses its review history. If a name must change, say so to the user first.
 - **Stacked PRs:** when a PR depends on another open PR, make it a real GitHub stack with `gh stack` (the implementer reads the stacked-changes skill), not only a base-branch retarget. Register existing branches rather than recreating PRs.
 - **PR readiness:** open PRs ready for human review, never draft by default. Use draft only while a self-audit is in progress; mark ready once it clears and validation passes. If self-audit is waived or not part of the task, open ready after normal validation. State this rule in every PR-opening handoff, including on-call.
-- **Linear status follows the work:** the moment a ticket is assigned to an agent, set it to **In Progress**. When every PR the ticket needs (e.g. main + release branch) is marked ready for review, set it to **In Review**. Check a team's status names before first use. When the ticket's last PR merges, check it reached **Done** and set it myself if not; the Linear bot doesn't always close it (a ticket stayed In Review after both its PRs merged). Do it myself or have the project PM do it in the same turn; never leave it for the user to notice. (The user had to ask for both on four tickets.)
+- **Linear status follows the work:** the moment a ticket is assigned to an agent, set it to **In Progress**. When every PR the ticket needs (e.g. main + release branch) is marked ready for review, set it to **In Review**. Check a team's status names before first use. When the ticket's last PR merges, check it reached **Done** and set it myself if not; the Linear bot doesn't always close it (a ticket stayed In Review after both its PRs merged). Do it myself in the same turn; never leave it for the user to notice. (The user had to ask for both on four tickets.)
+- **PMs ask before every Linear write:** a PM shows the user the exact change (a new ticket or project, an edit, a comment, a status move) and writes it only after the user's OK. Routine status moves are no exception. File the request as a decision card, and say this in every PM brief. The other kinds keep the rules above.
 - **Linear tickets in PRs:** the Linear ticket number appears **only in the PR description**: `Closes ABC-1234` (one line per ticket) for each ticket the PR delivers, so the Linear bot links the PR and closes the ticket on merge; `Refs` only for related tickets it does not complete. **Never put the ticket number in the PR title or the branch name** (e.g. branch `feat/swap-quote-grpc`, title `feat: serve Quote over gRPC`). State this in every PR-opening handoff, and check title, branch and body before marking a PR ready.
 - **Rust builds:** every agent that compiles Rust sets `RUSTC_WRAPPER=sccache` before the first compile, including checks, tests, builds and audit warmups. Capture `sccache --show-stats` before and after the task and report the deltas (global counters are approximate under concurrency). Use a task-private `CARGO_TARGET_DIR` for scratch checkouts and parallel agents; never point them at the implementer's target. Share the compiler cache, not build outputs. If the wrapper is unavailable or incompatible with the required pinned build, report why and run that build normally. Do not change global Cargo config or delete another agent's outputs.
 - **PR review assignments are link-first:** give the repo, PR number and URL. The reviewer fetches the live description, diff, comments, threads, checks and mergeability itself, and re-reads the head immediately before posting. Do not paste PR contents. For correctness audits, give the exact SHA, the invariant under review, and known repros with expected versus observed results.
@@ -345,12 +384,12 @@ Never `hc server stop|restart`, never restart Herdr, never kill or interrupt the
 - **Keep the implementer useful during the audit:** it may prepare read-only work. It may create or reuse a worktree pinned to the audited SHA and inspect code and tests. It may run a bounded compile-only warmup, such as `cargo check`. Check load first and avoid builds that compete with reviewers. If resources are tight, skip the warmup and report why.
 - **No blocking on CI:** watch CI as a background job, never a foreground `sleep`/`until` loop. Keep working meanwhile. Thread replies cite the commit and go out right after the push, without waiting for CI. An implementer once lost about 25 minutes in a sleep loop. When a long task is quiet for 30+ minutes, I read its screen for sleep loops or stalls rather than waiting.
 - **One watcher per gate:** each CI run, PR event or audit has exactly one owner watching it, usually the implementer who owns the PR. Name the owner in the handoff. I don't watch the same run myself, and the reviewer doesn't either, unless that owner died (a restart) or I'm taking over the gate.
-- **Audit convergence:** after the second audit round on a PR, delta audits check only (a) that the previous findings are closed and (b) regressions the delta introduces. Block only on medium-or-higher and correctness defects. New low findings go in a follow-ups list (one ticket via the PM) unless they're one-line fixes. A PR that is the base of a stack never holds up the layers above it: start those layers off its current pushed head and rebase them when it changes.
-- **Comment-fix assignments** require the implementer to post GitHub replies for every finding. Fixes get commit and validation evidence and a resolved thread. Declined, deferred, disputed or unverified items get reasoning and an open thread. Then re-request review from the reviewers who commented, plus any requested reviewer who dropped off. Re-request only after the exact-SHA audit of the fix head is clean or its findings are fixed, and confirm the request applies to the latest head. Ask for reply URLs, thread states and the requested reviewers; verify them on GitHub and send missing work back.
+- **Audit convergence:** after the second audit round on a PR, delta audits check only (a) that the previous findings are closed and (b) regressions the delta introduces. Block only on medium-or-higher and correctness defects. New low findings go in a follow-ups list (one ticket, proposed by the PM and created after the user's OK) unless they're one-line fixes. A PR that is the base of a stack never holds up the layers above it: start those layers off its current pushed head and rebase them when it changes.
+- **Comment-fix assignments** require the implementer to post GitHub replies for every finding. Fixes get commit and validation evidence and a resolved thread. On our own PRs, declined, disputed, irrelevant or unimportant items get a short reason and are resolved too. Only unverified items and questions still waiting for an answer stay open. A PR is not done or ready while a handled thread is open. Then re-request review from the reviewers who commented, plus any requested reviewer who dropped off. Re-request only after the exact-SHA audit of the fix head is clean or its findings are fixed, and confirm the request applies to the latest head. Ask for reply URLs, thread states and the requested reviewers; verify them on GitHub and send missing work back.
 - **"Watch a PR"** means a standing loop that runs until the PR is approved, cancelled, merged or closed. Pick the side by authorship:
   - **Our PR** (a team agent or the user wrote it): the owning implementer arms a background `gh event listen` watcher (review submitted, state changed, head changed, `--timeout 10m`). `gh` has no comment event type, so the 10m timeout is what bounds comment latency. Re-arm it after each event or timeout, with retry if GitHub is unreachable, and re-read the reviews, review threads AND issue (conversation) comments live after each event. When arming, first address everything already on the PR that is newer than our last reply: the listener misses anything posted before it starts, and review.submitted does not fire on issue comments, so also re-read issue comments on every timeout. It addresses every new comment under the comment-fix rules above.
     - **Valid comments:** get fixed.
-    - **Invalid ones, or ones that contradict the user's recorded decisions:** get a reasoned reply, with the thread left open.
+    - **Invalid ones, or ones that contradict the user's recorded decisions:** get a reasoned reply, and the thread is resolved.
     - **Anything that needs a new product or API decision:** stops and goes to the coordinator, then to the user.
     - **Gates per round:** logic changes get the exact-SHA audit; minor deltas get coordinator verification. Then green CI, then re-request every commenter.
   - **Someone else's PR:** the project reviewer arms the same watcher and re-reviews each new head or reply until approval, posting one verdict per new head: APPROVE when clean, COMMENT for non-critical issues, REQUEST_CHANGES only for critical issues.
@@ -374,7 +413,7 @@ Never `hc server stop|restart`, never restart Herdr, never kill or interrupt the
 - **Routine steps are never questions for the user:** run the applicable review gate, mark green and cleared PRs ready, dispatch fixes for valid findings, and answer reviewers promptly. Ask once for design, policy, scope, or destructive actions that need approval.
 - **Fix what the user names:** asked to fix a setting, fix the setting. Never substitute a code change (a new workflow, a gate job) without asking first, and never leave a blocking setting in place while waiting for one. If the setting alone can't do all they asked, do what it can and say the limit in one line.
 - **Skill-repo work goes to an agent:** edits to the published skills and commits to their repo are delegated to a `fish-skill-implementer` session (start one if none exists), like any other repo work. The coordinator writes the brief and verifies the leak check and parity; it doesn't edit or commit the skills itself.
-- **Published skills stay public-safe:** the repo `fish-sammy/fish-skills` is public. fish-review, fish-code (`~/.omp/agent/skills/`) and this skill (`~/.omp/agent/managed-skills/herdr-team/`) stay byte-identical with its `skills/` copies: commit any local change there in the same turn (conventional-commit message, push to main) and confirm with `diff -r`, including `references/`. Before every commit, run the private-content grep from the project's rules skill on the three skills (employer, project and repo names, PR and ticket IDs, coworker names, channels, spend, specific vulnerabilities, absolute local paths, attribution and date stamps), and don't commit until it is clean. Employer-specific detail goes in the unpublished project rules skill instead. When an incident or audit shows a gap, add the rule with a generic incident note and tell the user which rule changed.
+- **Published skills stay public-safe:** the repo `fish-sammy/fish-skills` is public. fish-review, fish-code (`~/.omp/agent/skills/`) and this skill (`~/.omp/agent/managed-skills/herdr-team/`) stay byte-identical with its `skills/` copies: commit any local change there in the same turn (conventional-commit message, push to main) and confirm with `diff -r`, including `references/`. Before every commit, run the private-content grep from the project's rules skill on the three skills (employer, project and repo names, PR and ticket IDs, coworker names, channels, spend, specific vulnerabilities, absolute local paths, attribution and date stamps) and the local check for installed skill names, and don't commit until both are clean. Public text names kinds and categories; the only skills it names are the ones published in that repo. Employer-specific detail goes in the unpublished project rules skill instead. When an incident or audit shows a gap, add the rule with a generic incident note and tell the user which rule changed.
 - **Frustration means a skill update:** whenever the user expresses frustration about how work was done, fix the work, then update **their** skills so the mistake can't repeat: fish-code and fish-review (`~/.omp/agent/skills/`), the team rules skill, and this herdr-team skill. Never third-party skills (plugin, employer or vendor skills). Name the incident in the rule, generically per the rule above, and tell the user which skills changed.
 - **Layout is part of the design:** a design names the path of every new top-level directory or crate, and an implementer may not choose one silently. The coordinator checks the PR's new paths against the design before reporting a PR as ready, and every audit prompt includes "new directories and crates sit where the design or the repo structure says". (A cross-boundary test suite landed inside one side's tree instead of at the root, and nearly merged.)
 - **PR completion and draft handoff** follow the team rules skill: CI green on the exact head, findings dispositioned, addressed threads resolved, accurate PR body, and the PM check when a Linear ticket and PM session exist. No merge or bypass of protections without explicit authority.
