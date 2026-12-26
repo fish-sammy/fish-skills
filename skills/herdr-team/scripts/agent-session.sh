@@ -1,10 +1,10 @@
 #!/bin/zsh
 # Park idle omp agents to free memory, and bring them back in the same tab.
 #   agent-session.sh park <terminal>...
-#   agent-session.sh resume <terminal> <kind|none> <model> [task prompt file]
+#   agent-session.sh resume <terminal> [kind|none] <model> [task prompt file]
 # park refuses a working agent and one with unsent text in its input box.
 # resume exits 0 only when omp is live, and working on the task when one is given.
-# <kind> picks the skill set from kinds/<kind>.yml (built by kind-config.sh); none = the general list.
+# <kind> picks the skill set from kinds/<kind>.yml (built by kind-config.sh); none or no kind = every skill.
 set -u
 M=~/.local/share/herdr-team/parked-agents.tsv
 K=~/.local/share/herdr-team/kinds
@@ -37,8 +37,16 @@ park() {
 }
 
 resume() {
-  local t=$1 kind=$2 model=$3 task=${4:-} file s r
+  local t=$1 kind=none model task file s r
   local -a config=() run
+  shift
+  # Without a kind, only a model and maybe a task file follow. Anything else is a kind, so a typo still fails.
+  if [ "$1" = none ] || [ -s "$K/$1.yml" ] || [ $# -gt 2 ] || { [ $# -eq 2 ] && [ ! -s "$2" ]; }; then
+    kind=$1; shift
+  else
+    echo "No kind set for $t: it lists every skill"
+  fi
+  model=${1:-} task=${2:-}
   file=$(awk -F'\t' -v t="$t" '$1==t {print $5}' "$M" | tail -1)
   [ -n "$model" ] && [ -s "$file" ] || { echo "FAILED $t: need a model and a saved session in $M"; return 1; }
   [ -z "$task" ] || [ -s "$task" ] || { echo "FAILED $t: no task file $task"; return 1; }
@@ -72,6 +80,6 @@ resume() {
 
 case "${1:-}" in
   park) shift; [ $# -gt 0 ] || exit 2; rc=0; for t in "$@"; do park "$t" || rc=1; done; exit $rc;;
-  resume) shift; [ $# -ge 3 ] || exit 2; resume "$@";;
+  resume) shift; [ $# -ge 2 ] || exit 2; resume "$@";;
   *) sed -n '2,7p' "$0"; exit 2;;
 esac

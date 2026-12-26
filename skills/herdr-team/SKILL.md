@@ -127,7 +127,7 @@ A busy owning agent, a full context or the user's unsent draft is not a reason t
 
 Park idle agents when the user asks to free memory; offer it when the machine is short of memory. Never park an agent that is working, has an unsent draft, or owns a live watch. Check watch ownership before running `zsh scripts/agent-session.sh park <terminal>` from the skill directory.
 
-Use `zsh scripts/agent-session.sh resume <terminal> <kind> <model>:<effort> <prompt-file>`, with `none` for a session without a kind; the saved session may pin an older model. Report the agent back on task only after `OK` with `omp working`. `OK` without a prompt file proves only that it is live. If the tab has no shell, start a new terminal with `omp --resume <session-file> --config ~/.local/share/herdr-team/kinds/<kind>.yml --model <model>:<effort>` and verify dispatch there.
+Use `zsh scripts/agent-session.sh resume <terminal> <kind> <model>:<effort> <prompt-file>`; the saved session may pin an older model. Always pass the kind for a managed session: without one the script resumes it with every skill and only prints a line saying so. Report the agent back on task only after `OK` with `omp working`. `OK` without a prompt file proves only that it is live. If the tab has no shell, start a new terminal with `omp --resume <session-file> --config ~/.local/share/herdr-team/kinds/<kind>.yml --model <model>:<effort>` and verify dispatch there.
 
 ## Project rules
 
