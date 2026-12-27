@@ -22,8 +22,9 @@ park() {
   draft=$(sed 's/.*╰─//; s/[[:space:]]//g' <<<"$draft")
   [ -z "$draft" ] || { echo "SKIPPED $t: unsent text in its input box"; return 1; }
   pid=$(jq -er '.foreground.pid | select(type == "number" and . > 1 and floor == .)' <<<"$j") || return 1
-  file=$(jq -r '[.foreground.argv[]? | select(endswith(".jsonl"))][0] // empty' <<<"$j")
-  [ -n "$file" ] || file=$(lsof -p "$pid" -Fn 2>/dev/null | sed -n 's/^n\(.*\/agent\/sessions\/.*\.jsonl\)$/\1/p' | head -1)
+  # A forked session names its source on the command line, not its own file.
+  file=$(jq -r '.foreground.argv // [] | if index("--fork") then empty else [.[] | select(endswith(".jsonl"))][0] // empty end' <<<"$j")
+  [ -n "$file" ] || file=$(lsof -p "$pid" -Fn 2>/dev/null | sed -n 's/^n\(.*\/agent\/sessions\/[^/]*\/[^/]*\.jsonl\)$/\1/p' | head -1)
   [ -s "$file" ] || { echo "SKIPPED $t: no saved session found"; return 1; }
   touch "$M" || return 1
   awk -F'\t' -v t="$t" '$1 != t' "$M" > "$M.tmp" || return 1
