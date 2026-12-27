@@ -40,6 +40,7 @@ Every managed session has one kind. The kind decides which skills it lists, whic
 - The real names live in one local file, `~/.local/share/herdr-team/skill-map.yml`. **Never commit it or copy names from it into this skill.** When this skill mentions a category, look the name up there.
 - `scripts/kind-config.sh` builds `~/.local/share/herdr-team/kinds/<kind>.yml` from both files. Start a session with `omp --config ~/.local/share/herdr-team/kinds/<kind>.yml`. Never edit the built files.
 - A skill outside the kind is hidden from the list, not removed: `skill://<name>` still opens it. If a task needs one, name it in the brief. If that happens twice, add its category to the kind.
+- Every brief to a managed session other than the coordinator says: “Don't open the observation-log skill; put anything worth recording in your report. Open an unlisted skill only when the task needs it.” Don't name hidden skills in check questions. (A moved session opened a hidden skill from old habit after a check question named it.)
 - Subagents get their parent's kind. A session without a kind starts without `--config`.
 - `/clear` and `/restart` keep the kind. A manual `omp --resume` drops it unless `--config` is passed again. After a crash the tab can come back as a plain shell: resume there with `--config`.
 - Settings are live: editing a kind file or the global omp settings changes running sessions on their next turn. Don't do it while a session is measuring something.
