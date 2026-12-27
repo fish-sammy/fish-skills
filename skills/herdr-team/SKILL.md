@@ -24,25 +24,29 @@ Before dispatching, run `bash scripts/check-model-guides.sh` from the skill dire
 
 ## Agent kinds
 
-**Scope:** give a kind only to sessions I manage, or to a session the user names. The user's own sessions have no kind and keep every skill, plugin and server. Never hide skills or switch plugins off in the global omp settings; do it only in the kind files.
+**Every managed agent has a kind, always.** Never start, resume or move one without it. If work fits no kind, use the closest one, or propose a new kind to the user before starting. The user's own sessions are recorded as `own` and keep every skill, plugin and server. Never hide skills or switch plugins off in the global omp settings; do it only in the kind files.
 
-Every managed session has one kind. The kind decides which skills it lists, which tool servers it loads and which optional plugins it runs, so a session doesn't pay for skills it never uses.
+`scripts/agent-session.sh` enforces this. It keeps a local record of each session's kind, `~/.local/share/herdr-team/roster.tsv`, reuses it on resume, and stops with a list of kinds when it finds none. `agent-session.sh record <terminal> <kind|own>` sets it. Use `own` only when the user says a session is theirs; ask when unsure. `agent-session.sh check` lists every open or parked session without a kind; run it after starting, resuming or moving sessions. It must print nothing.
+
+The kind decides which skills it lists, which tool servers it loads and which optional plugins it runs, so a session doesn't pay for skills it never uses.
 
 | Kind | Work |
 | --- | --- |
 | coordinator | Routes work, checks results, reports to the user |
 | pm | Design work (specs, plans, design decisions) and the issue tracker |
-| implementer | Code, fixes, PRs, joint tests, deploys of its own project |
+| implementer | Code, fixes, PRs, deploys of its own project |
 | reviewer | PR reviews, audits, read-only investigations |
 | on-call | Pages, incidents, production signals |
+| tester | Joint tests, speed and robustness runs, fixes they need |
+| skill-writer | Creates and edits skills, keeps their public copies in step |
 
 - [agent-kinds.yml](references/agent-kinds.yml) lists the categories each kind needs, such as code review, planning or incident triage. It never names a real skill.
 - The real names live in one local file, `~/.local/share/herdr-team/skill-map.yml`. **Never commit it or copy names from it into this skill.** When this skill mentions a category, look the name up there.
 - `scripts/kind-config.sh` builds `~/.local/share/herdr-team/kinds/<kind>.yml` from both files. Start a session with `omp --config ~/.local/share/herdr-team/kinds/<kind>.yml`. Never edit the built files.
 - A skill outside the kind is hidden from the list, not removed: `skill://<name>` still opens it. If a task needs one, name it in the brief. If that happens twice, add its category to the kind.
 - Every brief to a managed session other than the coordinator says: “Don't open the observation-log skill; put anything worth recording in your report. Open an unlisted skill only when the task needs it.” Don't name hidden skills in check questions. (A moved session opened a hidden skill from old habit after a check question named it.)
-- Subagents get their parent's kind. A session without a kind starts without `--config`.
-- `/clear` and `/restart` keep the kind. A manual `omp --resume` drops it unless `--config` is passed again. After a crash the tab can come back as a plain shell: resume there with `--config`.
+- Subagents get their parent's kind. An agent definition can narrow it with `skills:` and `mcp:` lines, never widen it.
+- `/clear` and `/restart` keep the kind. A manual `omp --resume` drops it, so never use one for a managed agent. After a crash the tab can come back as a plain shell: bring the session back with `agent-session.sh reopen`.
 - Settings are live: editing a kind file or the global omp settings changes running sessions on their next turn. Don't do it while a session is measuring something.
 
 **First setup.** Create the local map with your own names, one line for every category in `agent-kinds.yml`:
@@ -61,7 +65,7 @@ unassigned:
 
 Use `[]` for a category you have no skill for. Then run `scripts/kind-config.sh`. It fails on a missing category and prints `NOT PLACED` for any installed skill missing from the map. Run it from the folder where the team works, so that project skills are counted.
 
-**New skill.** Whenever a skill is installed, in the same turn: propose to the user which kinds should list it, or none; after the answer, record it in the local map under a category, or under `unassigned`; run `scripts/kind-config.sh` until it prints nothing. An unplaced skill stays hidden from every kind. Running sessions of those kinds pick up the change on their next turn.
+**New skill.** Whoever installs a skill finishes these steps in the same turn: pick its category, and with it the kinds that list it; record it in the local map, or under `unassigned` if no kind needs it; run `scripts/kind-config.sh` until it prints nothing, which rebuilds the kind files and checks that every installed skill is placed; tell the user which kinds got it and why. Ask first only when the choice is unclear. A removed skill leaves the map the same way. An unplaced skill stays hidden from every kind. Running sessions of those kinds pick up the change on their next turn.
 
 ## Model per role
 
@@ -126,9 +130,9 @@ A busy owning agent, a full context or the user's unsent draft is not a reason t
 
 ## Parking and resuming agents
 
-Park idle agents when the user asks to free memory; offer it when the machine is short of memory. Never park an agent that is working, has an unsent draft, or owns a live watch. Check watch ownership before running `zsh scripts/agent-session.sh park <terminal>` from the skill directory.
+Park idle agents when the user asks to free memory; offer it when the machine is short of memory. Never park an agent that is working, has an unsent draft, or owns a live watch. Text in the input box can be a draft or omp's own suggested reply; the script tells them apart. Check watch ownership before running `zsh scripts/agent-session.sh park <terminal>` from the skill directory.
 
-Use `zsh scripts/agent-session.sh resume <terminal> <kind> <model>:<effort> <prompt-file>`; the saved session may pin an older model. Always pass the kind for a managed session: without one the script resumes it with every skill and only prints a line saying so. Report the agent back on task only after `OK` with `omp working`. `OK` without a prompt file proves only that it is live. If the tab has no shell, start a new terminal with `omp --resume <session-file> --config ~/.local/share/herdr-team/kinds/<kind>.yml --model <model>:<effort>` and verify dispatch there.
+Use `zsh scripts/agent-session.sh resume <terminal> <model>:<effort> <prompt-file>`; the saved session may pin an older model. It comes back with its recorded kind. To change the kind, put it before the model. Report the agent back on task only after `OK` with `omp working`. `OK` without a prompt file proves only that it is live. If the tab has no shell, run `zsh scripts/agent-session.sh reopen <session-file> <space-id> <tab name> <folder> <model>:<effort> <prompt-file>` and verify dispatch there.
 
 ## Project rules
 
@@ -318,7 +322,7 @@ Read existing records before recovery or follow-up. A new head SHA or new feedba
 - A space's or tab's status is its most urgent agent: blocked > done > working > idle.
 - A terminal with labels `herdr.space=<id>` and `herdr.tab=<id>` shows in that tab, even one I start: `hc run --bg --keep --no-parent --label herdr.space=<id> --label herdr.tab=<id> --cwd <repo> -- omp`. **Team agents need `--no-parent`:** without it the terminal becomes the coordinator's sub-agent, shows under the coordinator in the sidebar, and dies when the coordinator's program ends. Without the labels it stays hidden (fine for background helpers). IDs come from `herdr-app ls`.
 - Terminals I start with `hc run` become my sub-agents: Herdr shows them under my tab in the sidebar without a pane; `terminal.keep` gives one a pane.
-- Closing a pane ends its terminal. A lost terminal (core crash, reboot, logout) with `keep` comes back at the same address: per `hc --skill`, with the program's OSC 7577 resume command if it reported one (omp does, `--config` included), else a shell in its last folder, where omp must be resumed by hand (`omp --resume`, with the kind's `--config`). An exited or killed terminal is not restarted.
+- Closing a pane ends its terminal. A lost terminal (core crash, reboot, logout) with `keep` comes back at the same address: per `hc --skill`, with the program's OSC 7577 resume command if it reported one (omp does, `--config` included), else a shell in its last folder; bring the agent back with `agent-session.sh reopen`. An exited or killed terminal is not restarted.
 
 ## Disk cleanup
 
@@ -341,10 +345,10 @@ I am the coordinator: I don't implement, review or investigate myself; I route w
 2. Open it in the project's space, without stealing focus:
    ```sh
    herdr-app ls   # space IDs
-   herdr-app do tab.new --space <space-id> --name <role> --folder <repo> --argv '["omp","--config","~/.local/share/herdr-team/kinds/<kind>.yml","--model","<id>:<effort>"]' --task "<first task or pointer>" --focus false
+   zsh scripts/agent-session.sh start <kind> <space-id> <role> <repo> <model>:<effort> <prompt-file>
    ```
-   Put the first task in `--task`; a send to a booting agent can be dropped.
-3. `hc keep <t>` so Herdr recovers it. An agent can't rename its own omp session: its title is auto-generated from the first task, e.g. "🧩 CLI: Add a dry-run flag to the importer". So identity comes from the Herdr tab name set with `--name` (shown in discovery's `where` column as `<space> / <tab>`, e.g. `acme / acme-implementer-2`) plus the pid recorded in the task record. Route new sessions by tab name, not title. The user can rename the session title themselves if they want.
+   Always use the script, never a bare `omp` command: it refuses to start without a kind. Pass the first task's prompt file; a send to a booting agent can be dropped.
+3. The script marks the tab with `hc keep`, so Herdr recovers it. An agent can't rename its own omp session: its title is auto-generated from the first task, e.g. "🧩 CLI: Add a dry-run flag to the importer". So identity comes from the Herdr tab name set with `--name` (shown in discovery's `where` column as `<space> / <tab>`, e.g. `acme / acme-implementer-2`) plus the pid recorded in the task record. Route new sessions by tab name, not title. The user can rename the session title themselves if they want.
 4. Record the address, role, kind and resource snapshot, and add a line to the created-by ledger `~/.local/share/herdr-team/created-sessions.md`: date, space, tab name, tab id, terminal, pid, session id once known, task dir, "created by coordinator".
 
 ### Trimming and reusing sessions
@@ -358,7 +362,7 @@ I am the coordinator: I don't implement, review or investigate myself; I route w
 - **Before closing:** never a `working` session; check its worktrees for uncommitted or unpushed work (`git status --porcelain`, `git rev-list @{u}..HEAD`); write a handoff line in the task record naming the new owner, result files and worktrees.
 - **How:** `herdr-app do tab.close --id <tab-id> --confirmed true` (tab IDs from `herdr-app ls`). Apply the disk-cleanup rules above to every task-owned worktree; record any checkout retained for the new owner.
 - **Park, don't forget:** add each closed session to `~/.local/share/herdr-team/parked-sessions.md` (space, tab name, kind, session id, context). Find the id by title: `head -c 4000 ~/.omp/agent/sessions/<cwd-dir>/*.jsonl | grep '"title"'`.
-- **Need more capacity later? Resume a parked session before creating a new one.** Prefer matching task context, then recency. Follow “Parking and resuming agents.” If reopening the terminal, use its original space and tab name. Keep it with `hc keep` and clear its parked record after verifying the resume.
+- **Need more capacity later? Resume a parked session before creating a new one.** Prefer matching task context, then recency. Follow “Parking and resuming agents.” If reopening the terminal, use its original space and tab name. Clear its line in `parked-sessions.md` after verifying the resume.
 - Report trims, handoffs and resumes in the next status to the user.
 
 Never `hc server stop|restart`, never restart Herdr, never kill or interrupt the user's sessions without explicit authorization. `hc interrupt <t>` stops a turn; use it only when the user authorizes it.

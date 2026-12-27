@@ -20,3 +20,11 @@ on-call:
   skills: [team rules, debugging, incident triage, production signals, balance checks, repair runbooks, deployed state, test failure triage]
   servers: [metrics and logs, team chat, issue tracker, company knowledge]
   plugins: []
+tester:
+  skills: [team rules, implementation, debugging, verification, language and platform guides, pull requests, stacked changes, test failure triage, deployed state, production signals]
+  servers: [issue tracker, platform docs, metrics and logs]
+  plugins: []
+skill-writer:
+  skills: [team rules, coordination, agent briefs, skill writing, skill search, implementation, code review, verification, research and documents]
+  servers: [issue tracker]
+  plugins: []
