@@ -342,14 +342,16 @@ I am the coordinator: I don't implement, review or investigate myself; I route w
 
 1. Check capacity: `memory_pressure`, `vm_stat`, `df -h <volume>`, `ps -Ao pid,%cpu,%mem,comm -r | head`. Estimate checkout and build footprint. Do not start under high memory pressure, a low disk reserve, or saturated CPU from builds. If unclear, defer and report what must finish first.
    - **Many agents at once:** every Rust agent caps `CARGO_BUILD_JOBS=4` (14 cores). Before full builds, an agent checks load and memory and backs off when load1 > 28 or memory free < 25%. Focused `-p` tests come first, and private targets are deleted when done. I run a `resource-watch` service (alerting on memory free < 20%, disk free < 40 GB or load1 > 40) and, when the user is away, `caffeinate -ims` so the laptop doesn't sleep. On an alert I pause or queue the lowest-priority builder first (research and report tasks before critical-path PRs), never a soak run that holds a shared external lease.
-2. Open it in the project's space, without stealing focus:
+2. Look up the space fresh with `herdr-app ls` and pass its ID, not its name: the user may rename spaces. Put each agent in its project's space without stealing focus:
    ```sh
    herdr-app ls   # space IDs
    zsh scripts/agent-session.sh start <kind> <space-id> <role> <repo> <model>:<effort> <prompt-file>
    ```
    Always use the script, never a bare `omp` command: it refuses to start without a kind. Pass the first task's prompt file; a send to a booting agent can be dropped.
-3. The script marks the tab with `hc keep`, so Herdr recovers it. An agent can't rename its own omp session: its title is auto-generated from the first task, e.g. "🧩 CLI: Add a dry-run flag to the importer". So identity comes from the Herdr tab name set with `--name` (shown in discovery's `where` column as `<space> / <tab>`, e.g. `acme / acme-implementer-2`) plus the pid recorded in the task record. Route new sessions by tab name, not title. The user can rename the session title themselves if they want.
+3. The script verifies placement before printing `OK` and uses `hc keep` so Herdr recovers the terminal. An agent can't rename its own omp session: its title is auto-generated from the first task, e.g. "🧩 CLI: Add a dry-run flag to the importer". So identity comes from the Herdr tab name set with `--name` (shown in discovery's `where` column as `<space> / <tab>`, e.g. `acme / acme-implementer-2`) plus the pid recorded in the task record. Route new sessions by tab name, not title. The user can rename the session title themselves if they want.
 4. Record the address, role, kind and resource snapshot, and add a line to the created-by ledger `~/.local/share/herdr-team/created-sessions.md`: date, space, tab name, tab id, terminal, pid, session id once known, task dir, "created by coordinator".
+
+To move a running agent without restarting it, save the user's current space ID. Run `herdr-app do terminal.park --terminal <terminal>`, `herdr-app do space.select --id <target-space-id>`, `herdr-app do terminal.keep --terminal <terminal> --place tab`, and `herdr-app do tab.rename --id <new-tab-id> --name <name>`. Check its placement with `herdr-app ls`, then run `herdr-app do space.select --id <original-space-id>` to restore the user's view.
 
 ### Trimming and reusing sessions
 

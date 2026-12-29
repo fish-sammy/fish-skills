@@ -112,15 +112,38 @@ resume() {
 
 # Open a tab for a new session, or for a saved one when $1 is its file.
 open_tab() {
-  local file=$1 kind= space name folder model task out new
+  local file=$1 kind= space name folder model task out new layout actual
   local -a run=(omp)
   shift
-  if is_kind "$1"; then kind=$1; shift
-  elif [ -n "$file" ] && [[ "$1" == sp* ]]; then kind=$(recorded "$file"); is_kind "$kind" || { no_kind "$file" "no kind recorded"; return 1; }
-  else no_kind "new session" "\"$1\" is not a kind"; return 1
+  if is_kind "$1"; then
+    kind=$1
+    shift
+  elif [ -z "$file" ] || [ $# -gt 5 ]; then
+    no_kind "new session" "\"$1\" is not a kind"
+    return 1
   fi
   [ $# -ge 4 ] || { echo "FAILED: need space id, tab name, folder and model"; return 2; }
   space=$1 name=$2 folder=$3 model=$4 task=${5:-}
+
+  if ! layout=$(herdr-app ls) || ! jq -e '.spaces | type == "array"' <<<"$layout" >/dev/null; then
+    echo "FAILED $name: cannot list current Herdr spaces; no tab opened" >&2
+    return 1
+  fi
+  if [ -z "$space" ] || ! jq -e --arg id "$space" 'any(.spaces[]; .id == $id)' <<<"$layout" >/dev/null; then
+    if [ -n "$space" ]; then
+      echo "FAILED $name: unknown space ID '$space'" >&2
+    else
+      echo "FAILED $name: missing space ID" >&2
+    fi
+    echo "Current spaces (ID and name):" >&2
+    jq -r '.spaces[] | [.id, .name] | @tsv' <<<"$layout" >&2
+    return 1
+  fi
+
+  if [ -z "$kind" ]; then
+    kind=$(recorded "$file")
+    is_kind "$kind" || { no_kind "$file" "no kind recorded"; return 1; }
+  fi
   [ -z "$task" ] || [ -s "$task" ] || { echo "FAILED $name: no task file $task"; return 1; }
   [ -z "$file" ] || run+=(--resume "$file")
   [ "$kind" = own ] || run+=(--config "$K/$kind.yml")
@@ -130,12 +153,22 @@ open_tab() {
   out=$(herdr-app do tab.new "${args[@]}") || { print -r -- "$out"; return 1; }
   new=$(jq -r '[.. | .terminal? // empty | strings][0] // empty' <<<"$out")
   [ -n "$new" ] || { echo "FAILED $name: no terminal in: $out"; return 1; }
+
+  if ! layout=$(herdr-app ls) || ! actual=$(jq -er --arg terminal "$new" '.spaces[] | select(any(.tabs[]?.terminals[]?; .terminal == $terminal)) | .id' <<<"$layout"); then
+    echo "FAILED $new: cannot verify placement in requested space '$space'" >&2
+    return 1
+  fi
+  if [ "$actual" != "$space" ]; then
+    echo "FAILED $new: found in space '$actual', expected '$space'" >&2
+    return 1
+  fi
+
   if [ -n "$file" ]; then
     record "$file" "$kind" "$name" || return 1
     [ ! -f "$M" ] || { awk -F'\t' -v f="$file" '$5 != f' "$M" > "$M.tmp" && mv "$M.tmp" "$M"; } || return 1
   fi
   hc keep "$new" >/dev/null || return 1
-  echo "STARTED $new: $name, $kind"
+  echo "OK $new: $name, $kind, in space $space"
 }
 
 record_one() {
